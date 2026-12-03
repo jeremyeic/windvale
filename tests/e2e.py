@@ -1,0 +1,504 @@
+#!/usr/bin/env python3
+"""End-to-end tests with Playwright (Python) driving the installed Google Chrome at phone size.
+Separate browser contexts are separate phones. A small local mock of ntfy (POST + SSE + JSON alerts) stands in for the relay.
+Moves go through the real interface: a tile spot is picked (one test taps the 3D island itself), turned with the
+rotate button, then confirmed with the Place / wanderer buttons.
+Run (build first): <venv>/bin/python tests/e2e.py [--only name,name] [--shots DIR]
+"""
+import json, os, random, re, struct, sys, tempfile, threading, time, shutil, urllib.request
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler, SimpleHTTPRequestHandler
+from functools import partial
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = None
+if '--shots' in sys.argv: SHOTS = sys.argv[sys.argv.index('--shots') + 1]; os.makedirs(SHOTS, exist_ok=True)
+ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
+WEBKIT = '--webkit' in sys.argv      # Safari's engine (what every iPhone browser uses); sound and offline tests need Chrome
+PHONE = {'width': 390, 'height': 844}
+GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+NOISE = re.compile(r'GPU stall|WebGL|Automatic fallback|ReadPixels|GroupMarkerNotSet')
+results = []
+
+# ---------------- mock ntfy relay ----------------
+class Relay:
+    def __init__(self): self.msgs = {}; self.alerts = []; self.cv = threading.Condition(); self.seq = 0; self.posts = 0
+    def add(self, topic, message):
+        with self.cv:
+            self.seq += 1; self.msgs.setdefault(topic, []).append({'id': 'm%d' % self.seq, 'time': int(time.time()), 'event': 'message', 'topic': topic, 'message': message})
+            self.cv.notify_all()
+    def clear(self):
+        with self.cv: self.msgs.clear(); self.cv.notify_all()
+RELAY = Relay()
+class RelayHandler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    def log_message(self, *a): pass
+    def cors(self):
+        self.send_header('Access-Control-Allow-Origin', '*'); self.send_header('Access-Control-Allow-Headers', '*'); self.send_header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+    def do_OPTIONS(self):
+        self.send_response(204); self.cors(); self.send_header('Content-Length', '0'); self.end_headers()
+    def ok(self, body=b'{}'):
+        self.send_response(200); self.cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length') or 0); body = self.rfile.read(n).decode('utf-8', 'replace')
+        RELAY.posts += 1
+        if self.path == '/__clear': RELAY.clear(); return self.ok()
+        if self.path == '/':
+            d = json.loads(body); RELAY.alerts.append(d); RELAY.add(d.get('topic', ''), d.get('message', '')); return self.ok()
+        RELAY.add(self.path.strip('/'), body); self.ok()
+    def do_GET(self):
+        if not self.path.split('?')[0].endswith('/sse'):
+            return self.ok(b'{"ok":true}')
+        topic = self.path.split('?')[0].strip('/')[:-len('/sse')].strip('/')
+        self.send_response(200); self.cors(); self.send_header('Content-Type', 'text/event-stream'); self.send_header('Cache-Control', 'no-cache'); self.send_header('Connection', 'close'); self.end_headers()
+        i = 0; last = time.time()
+        try:
+            self.wfile.write(b'data: {"event":"open"}\n\n'); self.wfile.flush()
+            while True:
+                with RELAY.cv:
+                    lst = RELAY.msgs.get(topic, [])
+                    if i > len(lst): i = 0          # relay was cleared
+                    new = lst[i:]; i = len(lst)
+                    if not new: RELAY.cv.wait(0.5)
+                for m in new: self.wfile.write(('data: ' + json.dumps(m) + '\n\n').encode()); self.wfile.flush()
+                if time.time() - last > 10: self.wfile.write(b': keepalive\n\n'); self.wfile.flush(); last = time.time()
+        except (BrokenPipeError, ConnectionResetError, OSError): pass
+
+def serve(handler, port):
+    s = ThreadingHTTPServer(('127.0.0.1', port), handler); s.daemon_threads = True
+    s.handle_error = lambda *a: None          # closed phones drop their connections; that's expected
+    threading.Thread(target=s.serve_forever, daemon=True).start(); return s
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+SITE_PORT, RELAY_PORT = 8795, 8796
+serve(partial(Quiet, directory=ROOT), SITE_PORT); serve(RelayHandler, RELAY_PORT)
+URL = 'http://127.0.0.1:%d/' % SITE_PORT
+INIT = """(() => { const R='http://127.0.0.1:%d';
+  const of=window.fetch; window.fetch=(u,o)=>of(typeof u==='string'?u.replace('https://ntfy.sh',R):u,o);
+  const OE=window.EventSource; const NE=function(u,o){ return new OE(String(u).replace('https://ntfy.sh',R),o); }; NE.prototype=OE.prototype; window.EventSource=NE;
+  window.__flashes=0; const watch=()=>new MutationObserver(ms=>{ for(const m of ms) for(const n of m.addedNodes) if(n.classList&&n.classList.contains('turnflash')) window.__flashes++; }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.documentElement) watch(); else document.addEventListener('readystatechange', watch, {once:true});
+})();""" % RELAY_PORT
+
+# ---------------- helpers ----------------
+class Phone:
+    def __init__(self, ctx, name):
+        self.ctx = ctx; self.name = name; self.errors = []
+        self.page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        self.page.on('console', lambda m: m.type == 'error' and not NOISE.search(m.text) and self.errors.append(m.text))
+        self.page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)))
+    def ev(self, js, arg=None): return self.page.evaluate(js, arg) if arg is not None else self.page.evaluate(js)
+    def click(self, sel, timeout=6000): self.page.locator(sel).first.click(timeout=timeout)
+    def visible(self, sel):
+        loc = self.page.locator(sel); return loc.count() > 0 and loc.first.is_visible()
+    def moves(self): return self.ev('() => window.__WV.G ? window.__WV.G.moves.length : -1')
+    def hash(self): return self.ev('() => window.__WV.S ? window.__WV.P.stateHash(window.__WV.S) : null')
+    def shot(self, n):
+        if SHOTS: self.page.screenshot(path=os.path.join(SHOTS, n + '.png'))
+
+def new_ctx(browser, seen=True, **kw):
+    if WEBKIT: ctx = browser.new_context(viewport=PHONE, device_scale_factor=3, is_mobile=True, has_touch=True, service_workers='block', **kw)
+    else: ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, service_workers='block', permissions=['microphone', 'clipboard-read', 'clipboard-write'], **kw)
+    ctx.add_init_script(INIT)
+    if seen: ctx.add_init_script("try{ if(!localStorage.getItem('windvale.prefs')) localStorage.setItem('windvale.prefs', JSON.stringify({seen:{primer:1}})); }catch(e){}")
+    return ctx
+
+def dismiss(ph):
+    for _ in range(6):
+        did = False
+        for sel in ['.gate [data-act=gateok]', '.toast [data-act=toastok]', '[data-act=recapok]']:
+            loc = ph.page.locator(sel)
+            if loc.count() and loc.first.is_visible():
+                try: loc.first.click(timeout=1500); did = True
+                except Exception: pass
+        if not did: return
+def bar(ph):
+    """Close the pass screen, toasts, any open sheet and the final scores so the board and dock are reachable."""
+    for _ in range(4):
+        dismiss(ph)
+        if not ph.page.locator('#layer .scrim').count(): return
+        for sel in ('.scrim [data-act=close]', '.scrim [data-act=closeover]'):
+            if ph.page.locator(sel).count():
+                try: ph.page.locator(sel).first.click(timeout=2000); break
+                except Exception: pass
+        time.sleep(0.2)
+
+def choose(ph, rng):
+    r = [rng.random() for _ in range(3)]
+    return ph.ev("""([r1,r2,r3]) => { const V=window.__WV; if (!V.S || V.S.phase!=='play' || !V.canAct()) return null;
+      const L=V.placementsNow().list; if (!L.length) return null; const c=L[Math.floor(r1*L.length)];
+      const o=V.E.meepleOptions(V.S,c.x,c.y,c.r); const f=(o.length && r2<0.5)?o[Math.floor(r3*o.length)]:-1;
+      return {x:c.x, y:c.y, r:c.r, f}; }""", r)
+
+def ui_do(ph, a):
+    """One placement through the interface: pick the spot, turn the tile with the rotate button, Place, choose the wanderer, confirm."""
+    bar(ph)
+    if not ph.ev('(a) => window.__WV.pickCell(a.x, a.y, null, -1)', a): raise Exception('spot not offered %s' % a)
+    for _ in range(4):
+        if ph.ev('() => window.__WV.ui.pick.r') == a['r']: break
+        ph.click('[data-act=rotR]')
+    if ph.ev('() => window.__WV.ui.pick.r') != a['r']: raise Exception('could not turn to %s' % a)
+    ph.click('[data-act=placego]')
+    if ph.ev('() => !!(window.__WV.ui.pick && window.__WV.ui.pick.stage === "wanderer")'):
+        ph.click('[data-act=optpick][data-f="%d"]' % a['f'])
+        ph.click('[data-act=commit]')
+
+def play_one(ph, rng):
+    a = choose(ph, rng)
+    if a is None: return None
+    m0 = ph.moves(); ui_do(ph, a)
+    return wait_moves(ph, m0 + 1, 6)
+
+def wait_moves(ph, n, timeout=15):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if ph.moves() >= n: return True
+        time.sleep(0.05)
+    return False
+
+def check(name, cond, detail=''):
+    results.append((name, bool(cond), detail)); print(('PASS ' if cond else 'FAIL ') + name + ((' :: ' + str(detail)) if detail and not cond else ''), flush=True)
+    return cond
+
+def no_errors(name, *phones):
+    errs = [p.name + ': ' + e for p in phones for e in p.errors]
+    check(name + ': no console errors', not errs, errs[:5])
+
+def host_online(ph, name):
+    ph.page.goto(URL); ph.page.fill('#myname', name)
+    ph.click('[data-act=hostnet]'); bar(ph)
+    return ph.ev('() => window.__WV.G.gid')
+def join_code(ph, name, code, seat=True):
+    ph.page.goto(URL); ph.page.fill('#myname', name); ph.click('[data-act=joinnet]'); ph.page.fill('#jcode', code); ph.click('[data-act=joingo]')
+    if seat: ph.page.wait_for_function('() => window.__WV.G && window.__WV.G.mySeat', timeout=20000)
+
+def actor_phone(A, B):
+    seat = A.ev('() => { const V=window.__WV, G=V.G; return G.oneSeat ? G.oneSeat : V.E.actor(V.S); }')
+    return (A, B) if A.ev('() => window.__WV.G.mySeat') == seat else (B, A)
+
+def play_two(A, B, rng, steps, undo_at=(), label='online'):
+    """Play moves on whichever phone holds the acting seat, checking both phones stay in step."""
+    mism = 0
+    for i in range(steps):
+        if A.ev('() => window.__WV.S.phase') == 'over': break
+        if i in undo_at:
+            # the phone that made the last move takes it back
+            last = A.ev('() => window.__WV.S.by')
+            me = A if A.ev('() => window.__WV.G.mySeat') == last else B
+            other = B if me is A else A
+            if me.ev('() => window.__WV.canUndo()'):
+                n0 = me.moves(); bar(me)
+                me.click('[data-act=undo]'); me.click('[data-act=undook]')
+                wait_moves(other, n0 + 1); time.sleep(0.3)
+                if not check(label + ': take-back syncs at move %d' % n0, A.hash() == B.hash() and A.ev('() => window.__WV.S.placed.length') == B.ev('() => window.__WV.S.placed.length'), (A.hash(), B.hash())): mism += 1
+                continue
+        me, other = actor_phone(A, B)
+        a = choose(me, rng)
+        if a is None: time.sleep(0.2); continue
+        n0 = me.moves()
+        try: ui_do(me, a)
+        except Exception as e:
+            me.shot('fail-%s-%d' % (label, i)); check(label + ': UI move %s' % json.dumps(a), False, str(e)[:300]); return False
+        if not wait_moves(me, n0 + 1, 6): check(label + ': move registered %s' % json.dumps(a), False); return False
+        if not wait_moves(other, n0 + 1, 15): other.shot('fail-recv-%s-%d' % (label, i)); check(label + ': other phone got move %d' % (n0 + 1), False); return False
+        if A.hash() != B.hash():
+            time.sleep(0.6)
+            if A.hash() != B.hash(): mism += 1; check(label + ': hashes match after move %d' % n0, False, (A.hash(), B.hash()))
+    return mism == 0
+
+def island_tap(ph):
+    """Tap a highlighted spot on the 3D island itself and confirm the interface picked that spot."""
+    time.sleep(1.2)
+    spot = ph.ev("""() => { const V=window.__WV; const H=innerHeight; const out=[];
+      for (const c of V.placementsNow().cells.values()){ const p=V.W.screenOf(c.x, c.y); if (p.front && p.x>40 && p.x<innerWidth-40 && p.y>200 && p.y<H-330) out.push({x:c.x, y:c.y, sx:p.x, sy:p.y}); }
+      const el = out.length ? document.elementFromPoint(out[0].sx, out[0].sy) : null;
+      return out.length ? Object.assign(out[0], {top: el && (el.id || el.tagName)}) : null; }""")
+    if not spot: return check('island tap: a spot is on screen', False)
+    ph.page.mouse.click(spot['sx'], spot['sy'])
+    time.sleep(0.4)
+    got = ph.ev('() => window.__WV.ui.pick && [window.__WV.ui.pick.x, window.__WV.ui.pick.y]')
+    return check('island tap: tapping the 3D island picks that spot', got == [spot['x'], spot['y']], (spot, got))
+
+# ---------------- tests ----------------
+def t_onephone(browser):
+    ctx = new_ctx(browser, seen=False); ph = Phone(ctx, 'solo'); rng = random.Random(7)
+    ph.page.goto(URL)
+    ph.page.wait_for_function('() => window.__WV && window.__WV.W.ready', timeout=15000)
+    check('home loads with the 3D island', ph.visible('[data-act=local]') and ph.ev('() => window.__WV.W.ready'))
+    ph.shot('home'); ph.page.fill('#myname', 'Ana'); ph.click('[data-act=local]')
+    check('one phone: first game shows the how-to slides', ph.visible('.scrim [data-act=close]'))
+    bar(ph); ph.shot('solo-start')
+    island_tap(ph)
+    ph.ev('() => { window.__WV.ui.pick = null; window.__WV.render(); }')
+    n = 0; undone = False
+    while ph.ev('() => window.__WV.S.phase') != 'over' and n < 200:
+        if n == 9 and not undone:
+            m0 = ph.moves(); p0 = ph.ev('() => window.__WV.S.placed.length'); bar(ph)
+            ph.click('[data-act=undo]'); ph.click('[data-act=undook]'); wait_moves(ph, m0 + 1, 4)
+            check('one phone: take-back removes the last tile', ph.ev('() => window.__WV.S.placed.length') == p0 - 1, (p0, ph.ev('() => window.__WV.S.placed.length')))
+            undone = True; n += 1; continue
+        a = choose(ph, rng)
+        if a is None: dismiss(ph); time.sleep(0.2); n += 1; continue
+        m0 = ph.moves()
+        try: ui_do(ph, a)
+        except Exception as e: ph.shot('fail-solo'); check('one phone: UI move ' + json.dumps(a), False, str(e)[:300]); break
+        if not wait_moves(ph, m0 + 1, 5): ph.shot('fail-solo-reg'); check('one phone: move registered ' + json.dumps(a), False); break
+        if n == 1:
+            time.sleep(0.3); check('one phone: pass-the-phone screen between turns', ph.visible('.gate [data-act=gateok]')); ph.shot('solo-gate')
+        if n in (12, 40): bar(ph); ph.shot('solo-mid-%d' % n)
+        n += 1
+    over = ph.ev('() => window.__WV.S.phase') == 'over'
+    check('one phone: game finishes (%d turns)' % n, over)
+    if over:
+        ph.page.wait_for_selector('.scrim [data-act=closeover]', timeout=15000); time.sleep(1.2); ph.shot('solo-over')
+        S = ph.ev('() => { const S=window.__WV.S; return {placed:S.placed.length, disc:S.disc.length, score:S.score, winner:S.winner, left:S.left}; }')
+        check('one phone: every tile placed or set aside', S['placed'] + S['disc'] == 72, S)
+        txt = ph.page.locator('#layer').inner_text()
+        check('one phone: final scores show both totals', str(S['score']['A']) in txt and str(S['score']['B']) in txt, txt[:300])
+        ph.click('[data-act=rematch]'); time.sleep(0.5); bar(ph)
+        check('one phone: rematch starts a fresh game', ph.ev('() => window.__WV.S.phase === "play" && window.__WV.G.moves.length === 0'))
+    no_errors('one phone', ph); ctx.close()
+
+def t_online(browser):
+    RELAY.alerts.clear()
+    A = Phone(new_ctx(browser), 'A'); B = Phone(new_ctx(browser), 'B'); rng = random.Random(11)
+    code = host_online(A, 'Ana'); A.shot('online-host')
+    join_code(B, 'Ben', code)
+    check('online: guest takes seat B', B.ev('() => window.__WV.G.mySeat') == 'B')
+    A.page.wait_for_function('() => window.__WV.G.joined', timeout=15000)
+    check('online: host sees guest name', A.ev('() => window.__WV.G.names.B') == 'Ben')
+    check('online: guest sees host name', B.ev('() => window.__WV.G.names.A') == 'Ana')
+    ok = play_two(A, B, rng, 24, undo_at=(5, 13, 20))
+    check('online: 24 turns in step, with take-backs', ok)
+    check('online: turn flash fired on the receiving phone', A.ev('() => window.__flashes') + B.ev('() => window.__flashes') > 0)
+    bar(A); bar(B); A.shot('online-A'); B.shot('online-B')
+    A.click('[data-act=link]'); B.click('[data-act=link]')
+    ha = A.page.locator('#shash').inner_text(); hb = B.page.locator('#shash').inner_text()
+    check('online: game check codes match', ha == hb and len(ha) == 4, (ha, hb))
+    time.sleep(0.8); A.shot('online-link'); bar(A); bar(B)
+    # switch to one phone on A; B watches
+    A.click('[data-act=menu]'); A.click('[data-act=onephone]')
+    B.page.wait_for_function('() => window.__WV.G.oneSeat === "A"', timeout=10000)
+    check('online: other phone switches to watching', not B.ev('() => window.__WV.canAct()'))
+    B.shot('watching')
+    n0 = A.moves()
+    for _ in range(6):
+        if A.ev('() => window.__WV.S.phase') != 'play': break
+        play_one(A, rng)
+    wait_moves(B, A.moves(), 15); time.sleep(0.4)
+    check('online: watcher follows one-phone moves', A.hash() == B.hash() and A.moves() >= n0 + 6, (A.moves(), B.moves()))
+    bar(A); A.click('[data-act=menu]'); A.click('[data-act=twophones]')
+    B.page.wait_for_function('() => !window.__WV.G.oneSeat', timeout=10000)
+    check('online: back to two phones', True)
+    ok = play_two(A, B, rng, 200)
+    check('online: plays to the end in step', ok and A.ev('() => window.__WV.S.phase') == 'over', A.ev('() => window.__WV.S.phase'))
+    time.sleep(4); A.shot('online-over-A'); B.shot('online-over-B')
+    check('online: both phones agree on the final score', A.ev('() => JSON.stringify([window.__WV.S.score, window.__WV.S.winner])') == B.ev('() => JSON.stringify([window.__WV.S.score, window.__WV.S.winner])'))
+    check('online: final scores shown on both phones', A.visible('.scrim [data-act=closeover]') and B.visible('.scrim [data-act=closeover]'))
+    # rematch: guest gets an invite and joins it
+    A.click('[data-act=rematch]'); time.sleep(0.5)
+    try:
+        B.page.wait_for_selector('[data-act=invjoin]', timeout=10000); B.click('[data-act=invjoin]')
+        B.page.wait_for_function('(g) => window.__WV.G.gid === g', arg=A.ev('() => window.__WV.G.gid'), timeout=10000); okr = True
+    except Exception: okr = False
+    check('online: rematch invite reaches the other phone and joins', okr and B.ev('() => window.__WV.G.mySeat') == 'A' and A.ev('() => window.__WV.G.mySeat') == 'B')
+    if okr:
+        ok = play_two(A, B, rng, 4, label='rematch')
+        check('online: rematch plays in step', ok)
+    no_errors('online', A, B); A.ctx.close(); B.ctx.close()
+
+def t_resume(browser):
+    A = Phone(new_ctx(browser), 'A4'); B = Phone(new_ctx(browser), 'B4'); rng = random.Random(4)
+    code = host_online(A, 'Ana'); join_code(B, 'Ben', code)
+    A.page.wait_for_function('() => window.__WV.G.joined', timeout=15000)
+    play_two(A, B, rng, 9, label='resume')
+    B.ctx.close()
+    C = Phone(new_ctx(browser), 'C4')
+    join_code(C, 'Ben', code, seat=False)
+    try: C.page.wait_for_selector('[data-act=resumeas][data-s=B]', timeout=20000); ok = True
+    except Exception: ok = False
+    check('resume: a new device asks which player you are', ok, C.ev('() => JSON.stringify(window.__WV.G && window.__WV.G.probe)'))
+    if not ok: A.ctx.close(); C.ctx.close(); return
+    time.sleep(0.8); C.shot('resume-ask')
+    names = C.page.locator('[data-act=resumeas]').all_inner_texts()
+    check('resume: seat buttons show both names', 'Ana' in names[0] and 'Ben' in names[1], names)
+    C.click('[data-act=resumeas][data-s=B]'); time.sleep(0.6)
+    check('resume: game rebuilt from the code', C.hash() == A.hash() and C.moves() == A.moves() and C.ev('() => window.__WV.G.mySeat') == 'B', (C.moves(), A.moves()))
+    ok = play_two(A, C, rng, 6, label='resume')
+    check('resume: resumed device keeps playing in step', ok)
+    # local game moved to another device
+    D = Phone(new_ctx(browser), 'D4'); D.page.goto(URL); D.page.fill('#myname', 'Ana'); D.click('[data-act=local]'); bar(D)
+    for _ in range(7): play_one(D, rng)
+    bar(D); D.click('[data-act=menu]'); D.click('[data-act=share]')
+    lcode = D.ev('() => window.__WV.G.gid'); D.shot('share-sheet')
+    check('resume: share sheet shows the code', lcode in D.page.locator('#layer').inner_text())
+    Ephone = Phone(new_ctx(browser), 'E4'); join_code(Ephone, 'Ana', lcode, seat=False)
+    try: Ephone.page.wait_for_function('() => window.__WV.G && window.__WV.G.role === "local"', timeout=20000); ok = True
+    except Exception: ok = False
+    check('resume: pass-and-play game continues on another device', ok and Ephone.hash() == D.hash() and Ephone.moves() == D.moves(), (Ephone.moves(), D.moves()))
+    if ok:
+        r = play_one(Ephone, rng); check('resume: and can be played there', r)
+    no_errors('resume', A, C, D, Ephone)
+    for p in (A, C, D, Ephone): p.ctx.close()
+
+def t_upgrade(browser):
+    A = Phone(new_ctx(browser), 'A2'); B = Phone(new_ctx(browser), 'B2'); rng = random.Random(5)
+    A.page.goto(URL); A.page.fill('#myname', 'Ana'); A.click('[data-act=local]'); bar(A)
+    for _ in range(8): play_one(A, rng)
+    bar(A); A.click('[data-act=menu]'); A.click('[data-act=upgrade]'); A.click('[data-act=upseat][data-s="A"]'); A.click('[data-act=upgo]')
+    code = A.ev('() => window.__WV.G.gid')
+    join_code(B, 'Ben', code)
+    ok = wait_moves(B, A.moves(), 15); time.sleep(0.3)
+    check('upgrade: second phone catches up on every move', ok and A.hash() == B.hash(), (A.moves(), B.moves()))
+    check('upgrade: guest got the other seat', B.ev('() => window.__WV.G.mySeat') == 'B')
+    ok = play_two(A, B, rng, 12, label='upgrade')
+    check('upgrade: keeps playing in step', ok)
+    no_errors('upgrade', A, B); A.ctx.close(); B.ctx.close()
+
+def t_alerts(browser):
+    RELAY.alerts.clear()
+    A = Phone(new_ctx(browser), 'A3'); B = Phone(new_ctx(browser), 'B3'); rng = random.Random(3)
+    code = host_online(A, 'Ana'); join_code(B, 'Ben', code)
+    A.page.wait_for_function('() => window.__WV.G.joined', timeout=15000)
+    bar(B); B.click('[data-act=link]'); B.click('[data-act=talert]')
+    check('alerts: topic shown with copy and test buttons', B.visible('[data-act=acopy]') and B.visible('[data-act=atest]'))
+    B.shot('alerts-on'); bar(B)
+    A.page.wait_for_function('() => window.__WV.G.alertIds && window.__WV.G.alertIds.B', timeout=10000)
+    check('alerts: host learned the guest alert topic', True)
+    RELAY.alerts.clear()
+    if A.ev('() => window.__WV.E.actor(window.__WV.S)') == 'B':
+        play_one(B, rng); wait_moves(A, B.moves(), 10)
+    play_one(A, rng)
+    t0 = time.time()
+    while not RELAY.alerts and time.time() - t0 < 10: time.sleep(0.1)
+    check('alerts: a push was sent when the turn passed', bool(RELAY.alerts))
+    if not RELAY.alerts: return
+    al = RELAY.alerts[-1]; click = al['click']
+    check('alerts: push goes to the guest topic with a game link', al['topic'].startswith('windvale-turn-') and ('g=' + code) in click and 's=B' in click and 'h=A' in click, al)
+    check('alerts: message carries the game check code', 'check ' in al['message'], al['message'])
+    wait_moves(B, A.moves(), 10)
+    C = Phone(new_ctx(browser), 'C3'); C.page.goto(click)
+    ok = wait_moves(C, A.moves(), 15); time.sleep(0.4)
+    check('alerts: fresh browser rebuilds the game from the link', ok and C.hash() == A.hash() and C.ev('() => window.__WV.G.mySeat') == 'B', (C.moves(), A.moves()))
+    check('alerts: quiet catch-up (no recap, no flash)', C.ev('() => !window.__WV.ui.recap && window.__flashes === 0'))
+    check('alerts: link cleaned from the address bar', '?' not in C.page.url)
+    C.shot('alert-link')
+    r = play_one(C, rng); m = C.moves()
+    ok = wait_moves(A, m, 15); time.sleep(0.2)
+    check('alerts: move from the link copy reaches the host', r and ok and A.hash() == C.hash())
+    B.page.reload(); B.page.wait_for_function('() => window.__WV.G', timeout=10000)
+    ok = wait_moves(B, m, 15); time.sleep(0.2)
+    check('alerts: original copy catches up when reopened', ok and B.hash() == A.hash(), (B.moves(), A.moves()))
+    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/__clear' % RELAY_PORT, data=b'', method='POST')).read()
+    D = Phone(new_ctx(browser), 'D3'); D.page.goto(click)
+    ok = wait_moves(D, A.moves(), 20); time.sleep(0.3)
+    check('alerts: after relay expiry a new copy recovers via catch-up request', ok and D.hash() == A.hash(), (D.moves(), A.moves()))
+    no_errors('alerts', A, B, C, D)
+    for p in (A, B, C, D): p.ctx.close()
+
+def t_reopen(pw):
+    d = tempfile.mkdtemp(prefix='wv-persist-'); rng = random.Random(9)
+    mk = lambda: (pw.webkit.launch_persistent_context(d, headless=True, viewport=PHONE, service_workers='block') if WEBKIT else
+                  pw.chromium.launch_persistent_context(d, channel='chrome', headless=True, viewport=PHONE, service_workers='block', args=GPU))
+    ctx = mk(); ctx.add_init_script(INIT); ph = Phone(ctx, 'persist')
+    ph.page.goto(URL); ph.click('[data-act=local]'); bar(ph)
+    for _ in range(12): play_one(ph, rng)
+    h = ph.hash(); n = ph.moves(); gid = ph.ev('() => window.__WV.G.gid'); ctx.close()
+    ctx = mk(); ctx.add_init_script(INIT); ph = Phone(ctx, 'persist2'); ph.page.goto(URL)
+    ph.page.wait_for_function('() => window.__WV.G', timeout=8000)
+    check('reopen: game restored after closing the browser', ph.hash() == h and ph.moves() == n)
+    check('reopen: pass screen shown for the player to move', ph.visible('.gate [data-act=gateok]'))
+    bar(ph); ph.click('[data-act=menu]'); ph.click('[data-act=home]')
+    check('reopen: home lists the saved game', ph.page.locator('[data-act=gopen][data-g="%s"]' % gid).count() == 1)
+    ph.shot('home-saved')
+    ph.click('[data-act=gopen][data-g="%s"]' % gid); dismiss(ph)
+    check('reopen: open from the list', ph.hash() == h)
+    no_errors('reopen', ph); ctx.close(); shutil.rmtree(d, ignore_errors=True)
+
+def t_offline(browser):
+    # *.localhost counts as a secure origin, and the page only registers its service worker away from plain localhost / 127.x
+    url = 'http://wv.localhost:%d/' % SITE_PORT
+    ctx = browser.new_context(viewport=PHONE); ph = Phone(ctx, 'sw')
+    ph.page.goto(url); ph.page.wait_for_function('() => navigator.serviceWorker.ready.then(() => true)', timeout=15000)
+    ph.page.reload(); ph.page.wait_for_function('() => !!navigator.serviceWorker.controller', timeout=10000); time.sleep(1.5)
+    ctx.set_offline(True); ph.page.reload(); time.sleep(1.5)
+    check('offline: page loads from the service worker cache', ph.visible('[data-act=local]'))
+    check('offline: 3D island still drawn offline', ph.ev('() => window.__WV.W.ready'))
+    check('offline: sound library cached', ph.ev('() => typeof ggwave_factory === "function"'))
+    ctx.close()
+
+# ---- sound: real ggwave chirps fed to a fake microphone ----
+def wav_write(path, samples, rate=48000):
+    data = b''.join(struct.pack('<h', max(-32767, min(32767, int(s * 32767)))) for s in samples)
+    with open(path, 'wb') as f:
+        f.write(b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, rate, rate * 2, 2, 16) + b'data' + struct.pack('<I', len(data)) + data)
+def chirp_wav(page, texts, path, proto):
+    out = []
+    for t in texts:
+        f = page.evaluate("""async ([t,proto]) => { const gg=await ggwave_factory(); const p=gg.getDefaultParameters(); p.sampleRateInp=48000; p.sampleRateOut=48000;
+          const inst=gg.init(p); const w=gg.encode(inst,t,gg.ProtocolId[proto],50); return Array.from(new Float32Array(w.buffer.slice(w.byteOffset,w.byteOffset+w.byteLength))); }""", [t, proto])
+        out += [0.0] * 24000 + f
+    out += [0.0] * 48000
+    wav_write(path, out)
+def snd_ctx(pw, d, wav):
+    args = GPU + ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav, '--autoplay-policy=no-user-gesture-required']
+    ctx = pw.chromium.launch_persistent_context(d, channel='chrome', headless=True, viewport=PHONE, args=args, service_workers='block', permissions=['microphone'])
+    ctx.add_init_script(INIT)
+    ctx.add_init_script("try{ if(!localStorage.getItem('windvale.prefs')) localStorage.setItem('windvale.prefs', JSON.stringify({seen:{primer:1}})); }catch(e){}")
+    return ctx
+def t_sound(pw, proto='GGWAVE_PROTOCOL_ULTRASOUND_FAST'):
+    tmp = tempfile.mkdtemp(prefix='wv-snd-'); dA = os.path.join(tmp, 'A'); dB = os.path.join(tmp, 'B')
+    silence = os.path.join(tmp, 'silence.wav'); wav_write(silence, [0.0] * 48000)
+    A = Phone(snd_ctx(pw, dA, silence), 'sndA'); A.page.goto(URL); A.page.fill('#myname', 'Ana')
+    A.ev('(p) => window.__WV.SND.setOpt("proto", p)', proto)
+    A.click('[data-act=hostsnd]')
+    try: A.page.wait_for_function('() => window.__WV.G && window.__WV.SND.started', timeout=15000)
+    except Exception:
+        print('SND STATE', A.ev('() => ({G:!!window.__WV.G, started:window.__WV.SND.started, err:window.__WV.SND.err})'), A.errors); raise
+    bar(A); rng = random.Random(21)
+    while A.ev('() => window.__WV.E.actor(window.__WV.S)') == 'A': play_one(A, rng)
+    nA = A.moves()
+    A.page.wait_for_function('() => (window.__sndLog||[]).length >= 2 && !window.__WV.SND.sending && !window.__WV.SND.queued', timeout=30000)
+    texts = A.ev('() => window.__sndLog'); hA = A.hash()
+    check('sound: host chirped invite and moves', any(t.startswith('N') for t in texts) and sum(t.count('\nM') + t.startswith('M') for t in texts) >= nA, texts)
+    wav = os.path.join(tmp, 'toB.wav'); chirp_wav(A.page, texts, wav, proto); A.ctx.close()
+    B = Phone(snd_ctx(pw, dB, wav), 'sndB'); B.page.goto(URL); B.page.fill('#myname', 'Ben')
+    B.ev('(p) => window.__WV.SND.setOpt("proto", p)', proto)
+    B.click('[data-act=joinsnd]')
+    try: B.page.wait_for_function('() => window.__WV.G && window.__WV.G.moves.length >= ' + str(nA), timeout=90000); got = True
+    except Exception: got = False
+    check('sound: guest joins by sound and receives all moves (%s)' % proto, got and B.hash() == hA, (B.moves(), B.ev('() => window.__WV.SND.diag()')))
+    if not got: B.ctx.close(); return False
+    time.sleep(0.5); bar(B); B.shot('sound-joined')
+    play_one(B, rng)
+    B.page.wait_for_function('() => (window.__sndLog||[]).length >= 1 && !window.__WV.SND.sending && !window.__WV.SND.queued', timeout=30000)
+    btexts = B.ev('() => window.__sndLog'); hB = B.hash()
+    check('sound: quick-resend button shown while sound is on', B.visible('[data-act=qresend]'))
+    wav2 = os.path.join(tmp, 'toA.wav'); chirp_wav(B.page, btexts, wav2, proto); no_errors('sound guest', B); B.ctx.close()
+    A = Phone(snd_ctx(pw, dA, wav2), 'sndA2'); A.page.goto(URL); A.page.wait_for_function('() => window.__WV.G', timeout=8000)
+    dismiss(A); A.click('[data-act=soundon]')
+    try: A.page.wait_for_function('() => window.__WV.G.moves.length >= ' + str(nA + 1), timeout=60000); ok = True
+    except Exception: ok = False
+    check('sound: host hears the guest reply and move', ok and A.hash() == hB, (A.moves(), A.ev('() => window.__WV.SND.diag()')))
+    check('sound: host learned guest name by sound', A.ev('() => window.__WV.G.names.B') == 'Ben')
+    no_errors('sound host', A); A.ctx.close(); shutil.rmtree(tmp, ignore_errors=True)
+    return ok
+
+TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
+         ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('reopen', lambda pw, b: t_reopen(pw)),
+         ('offline', lambda pw, b: t_offline(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+with sync_playwright() as pw:
+    browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
+    for name, fn in TESTS:
+        if ONLY and name not in ONLY.split(','): continue
+        if WEBKIT and name in ('sound', 'offline'): continue
+        print('==', name, flush=True); t0 = time.time()
+        try: fn(pw, browser)
+        except Exception as e:
+            import traceback; traceback.print_exc(); check(name + ': ran without exceptions', False, str(e)[:400])
+        print('   (%.0fs)' % (time.time() - t0), flush=True)
+    browser.close()
+fails = [r for r in results if not r[1]]
+print('\n%d checks, %d failed' % (len(results), len(fails)))
+for f in fails: print('  FAIL', f[0], f[2] if f[2] else '')
+sys.exit(1 if fails else 0)

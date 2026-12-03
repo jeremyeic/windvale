@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Build the standalone site from the single source file.
+Writes the site next to this script (GitHub Pages serves the repo root): index.html, sw.js, manifest.webmanifest,
+icons and README.md. The cache name in sw.js changes on every build so phones pick up new versions. Icons need Pillow."""
+import hashlib, json, os, sys, time
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+from icon_art import draw_icon
+
+SRC = os.path.join(ROOT, 'src', 'windvale.src.html')
+OUT = ROOT
+src = open(SRC, encoding='utf-8').read()
+for name in ('ENGINE', 'GEO', 'PROTO', 'NET', 'WORLD', 'ART', 'UI'):
+    assert f'/*@@{name}-BEGIN@@*/' in src and f'/*@@{name}-END@@*/' in src, f'missing {name} markers'
+digest = hashlib.sha256(src.encode()).hexdigest()[:8]
+version = os.environ.get('WV_VERSION') or time.strftime('%Y%m%d-%H%M') + '-' + digest
+open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(src.replace('@@VERSION@@', version))
+
+LIB = 'https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js'
+FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;600;700;800;900&display=swap'
+sw = f"""// Windvale service worker. Pages: network first (so updates arrive). Everything else: cache first. The relay is never cached.
+const CACHE = 'windvale-{version}';
+const EXTRA = ['{LIB}', '{FONTS}'];
+const CORE = ['./', 'index.html', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+self.addEventListener('install', e => {{
+  e.waitUntil(caches.open(CACHE).then(async c => {{
+    await c.addAll(CORE);
+    for (const u of EXTRA) {{ try {{ const r = await fetch(u, {{mode: 'cors'}}); if (r.ok) await c.put(u, r); }} catch (_) {{}} }}
+  }}).then(() => self.skipWaiting()));
+}});
+self.addEventListener('activate', e => {{
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+}});
+self.addEventListener('fetch', e => {{
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.hostname.endsWith('ntfy.sh')) return;          // live relay: never cache
+  if (req.mode === 'navigate') {{
+    e.respondWith(fetch(req).then(r => {{ if (r.ok) {{ const copy = r.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }} return r; }})
+      .catch(() => caches.match('index.html', {{ignoreSearch: true}})));
+    return;
+  }}
+  e.respondWith(caches.open(CACHE).then(async c => {{
+    const hit = await c.match(req, {{ignoreSearch: url.origin === location.origin}});
+    if (hit) return hit;
+    try {{ const r = await fetch(req); if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }}
+    catch (_) {{ return url.origin === location.origin ? c.match('index.html') : Response.error(); }}
+  }}));
+}});
+"""
+open(os.path.join(OUT, 'sw.js'), 'w').write(sw)
+
+manifest = {
+    "name": "Windvale", "short_name": "Windvale",
+    "description": "A two-player tile-laying duel on a floating island of villages, paths, shrines and meadows. One phone, two phones online, or by sound.",
+    "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
+    "background_color": "#a8d8f0", "theme_color": "#a8d8f0",
+    "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+open(os.path.join(OUT, 'manifest.webmanifest'), 'w').write(json.dumps(manifest, indent=2) + '\n')
+
+for name, size in (('icon-512.png', 512), ('icon-192.png', 192), ('apple-touch-icon.png', 180)):
+    draw_icon(size).save(os.path.join(OUT, name), optimize=True)
+
+readme = f"""# Windvale
+
+A two-player tile-laying duel for phones and desktops, set on a little floating island drawn in 3D.
+Each turn you draw a land tile, turn it and set it beside the others so every edge matches: villages to villages,
+paths to paths, meadows to meadows. Then you may send one of your seven wanderers to settle a feature on that tile.
+Finished villages, paths and shrines score at once and send the wanderer home. At the end, unfinished features
+score less and meadows score for every finished village they touch. Most points wins.
+
+**Play:** https://jeremyeic.github.io/windvale/
+
+Windvale uses the familiar tile-laying mechanics of the genre, with original names, text, art and 3D world.
+
+## Ways to play
+- **One phone:** *Pass and play*. A pass-the-phone screen shows a short recap of the last turn. Optionally flip the
+  board for the other player.
+- **Two phones online:** one phone taps *Host online* and shares the 5-character code; the other taps
+  *Join or resume* and types it. Moves travel through the public [ntfy.sh](https://ntfy.sh) relay. No accounts.
+- **Resume with the code:** on any phone or computer, *Join or resume* with the game's code rebuilds the game from the
+  relay and asks which player you are (if it can't tell). This also moves a pass-and-play game to another device:
+  menu → *Continue on another device*.
+- **Two phones by sound:** *Host by sound* / *Join by sound*. Moves are sent as short chirps from speaker to
+  microphone using [ggwave](https://github.com/ggerganov/ggwave). No internet needed. Ultrasonic by default
+  (near-silent); audible modes if ultrasonic misses. A small ↻ button re-chirps the last move.
+- **Game check:** the Connection sheet shows a 4-letter code for the current game state and the move number. Both
+  phones should match; if they don't, a warning appears with *Resend*.
+- **Turn alerts:** turn on in Connection (or Options on the home screen), subscribe to the shown topic in the free
+  [ntfy app](https://ntfy.sh), and the other phone pushes a notification when it passes the turn to you. Tapping it
+  reopens that game in the browser and quietly catches up.
+- Switch modes anytime from the menu: internet or sound on/off, one phone (the other watches live) and back, or
+  upgrade a pass-and-play game to two phones.
+
+## How sync works
+Both phones build the same game from a seed derived from the game code, then replay the same short move codes.
+Each move message (at most 16 characters) carries the game code, the move number and a checksum of the resulting
+state. Online, a phone also posts a compact snapshot of the whole move list so a newcomer can rebuild the game.
+
+The relay keeps messages for about 12 hours and allows roughly 250 messages per day per phone. After a long break,
+the phone that still has the game should open it (it re-posts the snapshot) or tap *Resend everything*.
+
+## Development
+Everything lives in one file, `src/windvale.src.html`, split into marked sections
+(`/*@@ENGINE-BEGIN@@*/` ... `/*@@UI-END@@*/`): ENGINE (rules), GEO (tile geometry), PROTO (messages), NET (relay and
+sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 build.py` (needs Pillow) writes the site
+files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
+simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
+
+Build: {version}
+"""
+open(os.path.join(OUT, 'README.md'), 'w').write(readme)
+open(os.path.join(OUT, '.gitignore'), 'w').write('__pycache__/\n*.pyc\n.DS_Store\ntests/out/\n')
+print('built', version, {f: os.path.getsize(os.path.join(OUT, f)) for f in sorted(os.listdir(OUT)) if os.path.isfile(os.path.join(OUT, f))})

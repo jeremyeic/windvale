@@ -1,0 +1,97 @@
+// Engine tests: run by tests/run_engine.py with macOS jsc (ENGINE + GEO + PROTO sections are prepended).
+var fails = 0, checks = 0;
+function ok(c, msg){ checks++; if (!c){ fails++; print('FAIL: ' + msg); } }
+function eq(a, b, msg){ ok(JSON.stringify(a) === JSON.stringify(b), msg + ' expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a)); }
+
+// 1. tile set
+eq(E.TOTAL, 72, 'tile count');
+E.TYPES.forEach(function(T){
+  var seen = {}; T.F.forEach(function(f){ f.ports.forEach(function(p){ ok(!seen[p], T.n + ' port ' + p + ' used twice'); seen[p] = 1; }); });
+  for (var p = 0; p < 12; p++) ok(seen[p], T.n + ' port ' + p + ' unassigned');
+  // side letters agree with ports
+  for (var s = 0; s < 4; s++){ var mid = T.F[T.portF[3 * s + 1]]; var want = {c:'c', r:'r', f:'f'}[T.sides[s]]; ok(mid && mid.k === want, T.n + ' side ' + s + ' kind'); }
+  // meadow definitions agree with the drawn geometry (flood fill)
+  var g = GEO.build(T.id);
+  var fieldFeats = T.F.map(function(f, i){ return f.k === 'f' ? i : -1; }).filter(function(i){ return i >= 0; });
+  var compsWithPorts = g.compPorts.filter(function(ps){ return ps.size; });
+  eq(compsWithPorts.length, fieldFeats.length, T.n + ' meadow pieces');
+  fieldFeats.forEach(function(fi){
+    var f = T.F[fi]; var match = g.compPorts.filter(function(ps){ return ps.size && f.ports.every(function(p){ return ps.has(p); }) && ps.size === f.ports.length; });
+    ok(match.length === 1, T.n + ' meadow ' + fi + ' ports ' + JSON.stringify(f.ports) + ' vs ' + JSON.stringify(g.compPorts.map(function(s){ return Array.from(s); })));
+  });
+  // every port's drawn class matches its feature kind
+  for (var q = 0; q < 12; q++){ var pt = GEO.portPoint(q, 0.03), a = GEO.at(T.id, pt[0], pt[1]), f2 = T.F[T.portF[q]];
+    ok(a.k === f2.k || (f2.k === 'r' && a.k === 'r'), T.n + ' port ' + q + ' drawn as ' + a.k + ' but is ' + f2.k); }
+  // anchors lie on their own feature
+  g.anchors.forEach(function(an, fi){ var f = T.F[fi]; var a = GEO.at(T.id, an[0], an[1]);
+    var good = f.k === 's' ? true : (a.k === f.k && (f.k === 'r' || a.f === fi || f.k === 'c'));
+    ok(good, T.n + ' anchor ' + fi + ' (' + f.k + ') at ' + an.map(function(x){ return x.toFixed(2); }) + ' is ' + a.k + a.f); });
+  // villages adjacent to meadows: the meadow touches the village in the drawing
+  T.F.forEach(function(f, fi){ if (f.k !== 'f') return; var N = GEO.N, touch = {};
+    for (var c = 0; c < N * N; c++){ if (g.kind[c] !== 0 || g.feat[c] !== fi) continue; var i = c % N, j = (c - i) / N;
+      [[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].forEach(function(d){ var a2 = i + d[0], b2 = j + d[1]; if (a2 < 0 || b2 < 0 || a2 >= N || b2 >= N) return; var e = b2 * N + a2; if (g.kind[e] === 2) touch[g.feat[e]] = 1; }); }
+    eq(Object.keys(touch).map(Number).sort(), f.adj.slice().sort(), T.n + ' meadow ' + fi + ' borders villages');
+  });
+});
+
+// 2. rotation + matching
+ok(E.MATCH(0) === 8 && E.MATCH(4) === 10 && E.MATCH(7) === 1 && E.MATCH(9) === 5, 'port matching');
+var S0 = E.newGame({gid:'abcde'});
+eq(S0.deck.length + 1 + 1, 72, 'deck + start + current');
+var S0b = E.newGame({gid:'abcde'});
+eq(S0b.deck, S0.deck, 'deterministic deck');
+
+// 3. hand-built scoring: two village edges facing each other make a finished 2-tile village
+function mk(tiles){ return {placed:tiles.map(function(t){ return {x:t[0], y:t[1], t:t[2], r:t[3], m:t[4] || null}; })}; }
+var A1 = E.analyze(mk([[0,0,4,0],[0,-1,4,2]]));
+var vg = A1.G.get(A1.gOf(0, 0)); ok(vg.done && vg.tiles.size === 2, 'two village edges close a village');
+eq(E.value(vg, false), 4, 'small village worth 4');
+var A2 = E.analyze(mk([[0,0,20,0],[0,-1,20,0],[0,1,20,0]]));
+var rg = A2.G.get(A2.gOf(0, 0)); ok(!rg.done && rg.open === 2 && rg.tiles.size === 3, 'open straight path');
+var sh = E.analyze(mk([[0,0,1,0],[-1,-1,20,0],[0,-1,20,0],[1,-1,20,0],[-1,0,20,0],[1,0,20,0],[-1,1,20,0],[0,1,20,0],[1,1,20,0]]));
+var sg = sh.G.get(sh.gOf(0, E.TYPES[1].shrine)); ok(sg.done && sg.ns === 8, 'surrounded shrine is finished');
+
+// 4. full random games: legality, scoring sanity, take-back, encode/decode
+var seed = 7; function R(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+var games = 0, totalMoves = 0, discards = 0;
+for (var gN = 0; gN < 60; gN++){
+  var gid = ''; for (var k = 0; k < 5; k++) gid += Math.floor(R() * 36).toString(36);
+  var G = {gid:gid, moves:[]}, st = [P.fresh(G)], S = st[0], guard = 0;
+  while (S.phase === 'play' && guard++ < 200){
+    if (R() < 0.08 && st.length > 1){ G.moves.push('u'); st = P.step(st, 'u'); S = st[st.length - 1]; continue; }
+    var pl = E.placements(S); ok(pl.length > 0, 'a drawn tile always has a spot');
+    var c = pl[Math.floor(R() * pl.length)];
+    var opts = E.meepleOptions(S, c.x, c.y, c.r);
+    var f = (opts.length && R() < 0.55) ? opts[Math.floor(R() * opts.length)] : -1;
+    var a = {t:'place', x:c.x, y:c.y, r:c.r, f:f};
+    var code = P.encode(a); eq(P.decode(code), a, 'encode/decode');
+    ok(code.length === 7, 'move code length');
+    ok(('M' + gid + '00' + code + 'x').length <= 16, 'message length');
+    G.moves.push(code); st = P.step(st, code); S = st[st.length - 1];
+    ok(S.left.A >= 0 && S.left.B >= 0 && S.left.A <= 7 && S.left.B <= 7, 'wanderer supply in range');
+    // wanderers on board + supply = 7
+    ['A','B'].forEach(function(s){ var on = S.placed.filter(function(p){ return p.m && p.m.s === s; }).length; ok(on + S.left[s] === 7, 'wanderers conserved ' + s); });
+  }
+  ok(S.phase === 'over', 'game ends');
+  eq(S.placed.length + S.disc.length, 72, 'every tile placed or set aside');
+  discards += S.disc.length;
+  var sumA = S.pts.A.c + S.pts.A.r + S.pts.A.s + S.fin.A.c + S.fin.A.r + S.fin.A.s + S.fin.A.f;
+  ok(sumA === S.score.A, 'score breakdown adds up');
+  // replay determinism + snapshot round trip
+  var st2 = P.replay(G), S2 = st2[st2.length - 1];
+  ok(P.stateHash(S2) === P.stateHash(S), 'replay matches');
+  var snap = P.msgS({gid:gid, role:'host', hostSeat:'B', names:{A:'Ana', B:'Ben'}, moves:G.moves});
+  var ps = P.parse(snap); ok(ps && ps.type === 'S' && ps.moves.length === G.moves.length && ps.hostSeat === 'B' && ps.names.A === 'Ana', 'snapshot parse');
+  games++; totalMoves += G.moves.length;
+}
+// 5. message parsing
+var Gm = {gid:'k3x9q', hostSeat:'A', names:{A:'Ana', B:'Ben'}, moves:['p' + 'i0' + 'hz' + '2' + '3', 'u']};
+ok(P.parse(P.msgN(Gm)).name === 'Ana', 'N parse');
+ok(P.parse(P.msgJ(Gm)).name === 'Ben', 'J parse');
+var m0 = P.parse(P.msgM(Gm, 0, 'a')); ok(m0 && m0.code === Gm.moves[0] && m0.i === 0 && m0.chk === 'a', 'M parse');
+var m1 = P.parse(P.msgM(Gm, 1, 'b')); ok(m1 && m1.code === 'u', 'M undo parse');
+ok(P.parse('Mk3x9q00zzzzzzzz') === null, 'bad move rejected');
+ok(P.parse(P.msgR(Gm)).n === 2, 'R parse');
+ok(P.parse(P.msgA(Gm, 'B', 'abcd1234')).id === 'abcd1234', 'A parse');
+print('games ' + games + ', moves ' + totalMoves + ', set aside ' + discards + ', checks ' + checks);
+if (!fails) print('ENGINE TESTS PASSED'); else print(fails + ' FAILURES');
