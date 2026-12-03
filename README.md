@@ -8,6 +8,9 @@ score less and meadows score for every finished village they touch. Most points 
 
 **Play:** https://jeremyeic.github.io/windvale/
 
+![A walled village on the island](screenshots/world-village.png)
+![Phone screens](screenshots/phone-screens.png)
+
 Windvale uses the familiar tile-laying mechanics of the genre, with original names, text, art and 3D world.
 
 ## Ways to play
@@ -28,6 +31,10 @@ Windvale uses the familiar tile-laying mechanics of the genre, with original nam
   reopens that game in the browser and quietly catches up.
 - Switch modes anytime from the menu: internet or sound on/off, one phone (the other watches live) and back, or
   upgrade a pass-and-play game to two phones.
+- **Graphics:** *Lush* or *Simple* in the menu. If the island runs slowly on a device, Windvale switches to Simple
+  once by itself and says so.
+- **Controls:** tap a glowing square to try the tile there, tap again (or the arrows) to turn it, drag to look around,
+  pinch or scroll to zoom. On a keyboard: R turns, Enter places, Esc steps back.
 
 ## How sync works
 Both phones build the same game from a seed derived from the game code, then replay the same short move codes.
@@ -44,4 +51,4 @@ sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 buil
 files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
 simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
 
-Build: 20261203-0051-1eef11a1
+Build: 20261203-0112-cffdd0bb
