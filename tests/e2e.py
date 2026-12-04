@@ -231,7 +231,7 @@ def t_onephone(browser):
     island_tap(ph)
     ph.ev('() => { window.__WV.ui.pick = null; window.__WV.render(); }')
     n = 0; undone = False
-    while ph.ev('() => window.__WV.S.phase') != 'over' and n < 200:
+    while ph.ev('() => window.__WV.S.phase') != 'over' and n < 320:
         if n == 9 and not undone:
             m0 = ph.moves(); p0 = ph.ev('() => window.__WV.S.placed.length'); bar(ph)
             ph.click('[data-act=undo]'); ph.click('[data-act=undook]'); wait_moves(ph, m0 + 1, 4)
@@ -252,8 +252,8 @@ def t_onephone(browser):
     check('one phone: game finishes (%d turns)' % n, over)
     if over:
         ph.page.wait_for_selector('.scrim [data-act=closeover]', timeout=15000); time.sleep(1.2); ph.shot('solo-over')
-        S = ph.ev('() => { const S=window.__WV.S; return {placed:S.placed.length, disc:S.disc.length, score:S.score, winner:S.winner, left:S.left}; }')
-        check('one phone: every tile placed or set aside', S['placed'] + S['disc'] == 72, S)
+        S = ph.ev('() => { const S=window.__WV.S; return {placed:S.placed.length, disc:S.disc.length, score:S.score, winner:S.winner, left:S.left, x:S.x || 0, total:window.__WV.E.total(S.x || 0)}; }')
+        check('one phone: every tile placed or set aside', S['placed'] + S['disc'] == S['total'] and S['total'] == (116 if S['x'] == 15 else 72), S)
         txt = ph.page.locator('#layer').inner_text()
         check('one phone: final scores show both totals', str(S['score']['A']) in txt and str(S['score']['B']) in txt, txt[:300])
         ph.click('[data-act=rematch]'); time.sleep(0.5); bar(ph)
@@ -597,9 +597,89 @@ def t_multi(browser):
         no_errors('multi online', A, B, D)
     for p in (A, B, D): p.ctx.close()
 
+# ---- expansions: on by default, a figure chosen through the interface, switched off for a plain game, carried to a second phone ----
+READY = '() => window.__WV && window.__WV.W.ready'
+def x_state(ph): return ph.ev('() => { const B = [...document.querySelectorAll("[data-act=xtog]")]; return B.map(b => b.getAttribute("aria-pressed") === "true"); }')
+def special_spot(ph, kinds):
+    return ph.ev("""(ks) => { const V=window.__WV, S=V.S; if (!S || S.phase!=='play' || !V.canAct()) return null;
+      for (const c of V.placementsNow().list){ const fo=V.E.figureOptions(S, c.x, c.y, c.r); for (const k of ks) if (fo[k] && fo[k].length) return {x:c.x, y:c.y, r:c.r, k, f:fo[k][0]}; }
+      return null; }""", kinds)
+def ui_figure(ph, a):
+    """A placement with a chosen figure: pick the spot, turn it, Place, tap the figure kind, tap the spot, confirm."""
+    bar(ph)
+    if not ph.ev('(a) => window.__WV.pickCell(a.x, a.y, null, -1)', a): raise Exception('spot not offered %s' % a)
+    for _ in range(4):
+        if ph.ev('() => window.__WV.ui.pick.r') == a['r']: break
+        ph.click('[data-act=rotR]')
+    ph.click('[data-act=placego]')
+    kinds = ph.page.locator('[data-act=figkind]').count()
+    ph.click('[data-act=figkind][data-k="%s"]' % a['k']); ph.click('[data-act=optpick][data-f="%d"]' % a['f'])
+    ph.shot('figure-%s' % a['k']); ph.click('[data-act=commit]')
+    return kinds
+def last_fig(ph): return ph.ev('() => { const S=window.__WV.S, p=S.placed[S.placed.length - 1]; return p && p.m ? (p.m.k || "W") : null; }')
+
+def t_options(browser):
+    ph = Phone(new_ctx(browser), 'xp'); rng = random.Random(21)
+    ph.page.goto(URL); ph.page.wait_for_function(READY, timeout=15000)
+    check('expansions: four switches on the home screen, all on by default', x_state(ph) == [True, True, True, True], x_state(ph))
+    check('expansions: home shows the tile count for the chosen set', '116 tiles' in ph.page.locator('#app').inner_text())
+    ph.page.fill('#myname', 'Ana'); ph.click('[data-act=local]'); bar(ph)
+    S = ph.ev('() => { const V=window.__WV, S=V.S, E=V.E; return {x:S.x, start:E.TYPES[S.placed[0].t].end, hand:E.TYPES[S.tile].x, total:E.total(S.x)}; }')
+    check('expansions: a new game has every expansion, the spring laid first and a brook tile in hand', S['x'] == 15 and S['start'] == 'spring' and S['hand'] == 1 and S['total'] == 116, S)
+    # a tall wanderer chosen with the figure buttons
+    a = special_spot(ph, ['T'])
+    if not check('expansions: a tall wanderer can be sent on the first turn', a, a): return
+    m0 = ph.moves(); kinds = ui_figure(ph, a); wait_moves(ph, m0 + 1, 5)
+    check('expansions: the figure row offers more than one kind', kinds >= 2, kinds)
+    check('expansions: the tall wanderer stands on the tile', last_fig(ph) == 'T' and ph.ev('(s) => window.__WV.S.figs[s].T === 0', a and ph.ev('() => window.__WV.S.placed[window.__WV.S.placed.length - 1].m.s')), last_fig(ph))
+    # then play on until a mason, goat or hermit can go out, and send it the same way
+    done = None
+    for i in range(70):
+        if ph.ev('() => window.__WV.S.phase') != 'play': break
+        b = special_spot(ph, ['H', 'M', 'G'])
+        if b:
+            m0 = ph.moves(); ui_figure(ph, b); wait_moves(ph, m0 + 1, 5); done = (b['k'], last_fig(ph)); break
+        if not play_one(ph, rng): dismiss(ph); time.sleep(0.2)
+    check('expansions: a mason, goat or hermit chosen through the interface lands on the board', done and done[0] == done[1], done)
+    bar(ph); ph.click('[data-act=rules]'); time.sleep(0.3)
+    txt = ph.page.locator('#layer').inner_text()
+    check('expansions: the rules explain the expansions in play', all(w in txt for w in ('Brook', 'Hermit', 'Tavern', 'Mason')), txt[:200])
+    bar(ph); ph.shot('xp-mid')
+    # switch everything off for a plain game
+    ph.click('[data-act=menu]'); ph.click('[data-act=home]'); time.sleep(0.3)
+    for b in (1, 2, 4, 8): ph.click('[data-act=xtog][data-b="%d"]' % b)
+    check('expansions: switches turn off', x_state(ph) == [False, False, False, False], x_state(ph))
+    check('expansions: plain set shows 72 tiles', '72 tiles' in ph.page.locator('#app').inner_text())
+    ph.click('[data-act=local]'); bar(ph)
+    S = ph.ev('() => { const V=window.__WV, S=V.S, E=V.E; return {x:S.x || 0, start:S.placed[0].t, START:E.START, hand:E.TYPES[S.tile].x, total:E.total(S.x || 0), figs:!!S.figs}; }')
+    check('expansions off: a plain game (72 tiles, usual start, no special figures)', S['x'] == 0 and S['start'] == S['START'] and S['hand'] == 0 and S['total'] == 72 and not S['figs'], S)
+    rows = []
+    for i in range(6):
+        a = choose(ph, rng)
+        if a is None: dismiss(ph); continue
+        bar(ph); ph.ev('(a) => window.__WV.pickCell(a.x, a.y, a.r, -1)', a); ph.click('[data-act=placego]')
+        if ph.ev('() => !!(window.__WV.ui.pick && window.__WV.ui.pick.stage === "wanderer")'):
+            rows.append(ph.page.locator('[data-act=figkind]').count()); ph.click('[data-act=optpick][data-f="%d"]' % a['f']); ph.click('[data-act=commit]')
+        time.sleep(0.15)
+    check('expansions off: no figure kinds offered, just wanderers', rows and not any(rows), rows)
+    ph.page.reload(); ph.page.wait_for_function(READY, timeout=15000); bar(ph)
+    ph.click('[data-act=menu]'); ph.click('[data-act=home]'); time.sleep(0.3)
+    check('expansions: the choice is remembered', x_state(ph) == [False, False, False, False], x_state(ph))
+    no_errors('expansions', ph)
+    # one expansion only, hosted online: the guest's game gets the same set
+    for b in (8,): ph.click('[data-act=xtog][data-b="%d"]' % b)
+    B = Phone(new_ctx(browser), 'xpB')
+    code = host_online(ph, 'Ana'); join_code(B, 'Ben', code)
+    ph.page.wait_for_function('() => window.__WV.G.joined', timeout=15000)
+    xs = (ph.ev('() => window.__WV.S.x || 0'), B.ev('() => window.__WV.S.x || 0'))
+    check('expansions online: the guest plays with the host\'s set (Market and Mason only)', xs == (8, 8), xs)
+    ok = play_two(ph, B, rng, 10, label='expansions online')
+    check('expansions online: plays in step', ok and ph.hash() == B.hash())
+    no_errors('expansions online', ph, B); ph.ctx.close(); B.ctx.close()
+
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
          ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('reopen', lambda pw, b: t_reopen(pw)),
-         ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+         ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
     for name, fn in TESTS:
