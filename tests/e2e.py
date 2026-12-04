@@ -11,7 +11,7 @@ from functools import partial
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = None
+SHOTS = os.environ.get('WV_SHOTS') or None   # a folder to save screenshots in
 if '--shots' in sys.argv: SHOTS = sys.argv[sys.argv.index('--shots') + 1]; os.makedirs(SHOTS, exist_ok=True)
 ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
 WEBKIT = '--webkit' in sys.argv      # Safari's engine (what every iPhone browser uses); sound and offline tests need Chrome
@@ -246,6 +246,7 @@ def t_onephone(browser):
         if n == 1:
             time.sleep(0.3); check('one phone: pass-the-phone screen between turns', ph.visible('.gate [data-act=gateok]')); ph.shot('solo-gate')
         if n in (12, 40): bar(ph); ph.shot('solo-mid-%d' % n)
+        if n == 14: wander_check(ph)
         n += 1
     over = ph.ev('() => window.__WV.S.phase') == 'over'
     check('one phone: game finishes (%d turns)' % n, over)
@@ -258,6 +259,27 @@ def t_onephone(browser):
         ph.click('[data-act=rematch]'); time.sleep(0.5); bar(ph)
         check('one phone: rematch starts a fresh game', ph.ev('() => window.__WV.S.phase === "play" && window.__WV.G.moves.length === 0'))
     no_errors('one phone', ph); ctx.close()
+
+def wander_check(ph):
+    """Tapping a player's wanderer pips flies the camera to their wanderers; a row in the player sheet does too."""
+    bar(ph)
+    seat = ph.ev('() => ["A","B"].find(s => window.__WV.W.wanderers(s).length)')
+    if not seat: return
+    L = ph.ev('(s) => window.__WV.W.wanderers(s)', seat)
+    ph.click('.pchip.%s [data-act=wfocus]' % seat); time.sleep(0.3)
+    g = ph.ev('() => window.__WV.W.cam.g')
+    check('one phone: tapping wanderer pips flies to the first wanderer', abs(g['tx'] - L[0]['x']) < 0.06 and abs(g['tz'] - L[0]['z']) < 0.3, (g, L[0]))
+    if len(L) > 1:
+        bar(ph); ph.click('.pchip.%s [data-act=wfocus]' % seat); time.sleep(0.3); g = ph.ev('() => window.__WV.W.cam.g')
+        check('one phone: tapping again goes to the next one', abs(g['tx'] - L[1]['x']) < 0.06, (g, L[1]))
+    bar(ph); ph.click('.pchip.%s .av' % seat); time.sleep(0.3)
+    rows = ph.page.locator('.scrim [data-act=wshow]')
+    check('one phone: player sheet lists wanderers to tap', rows.count() >= 1, rows.count())
+    if rows.count():
+        i = int(rows.first.get_attribute('data-i')); rows.first.click(); time.sleep(0.3)
+        g = ph.ev('() => window.__WV.W.cam.g'); w = [q for q in L if q['i'] == i]
+        check('one phone: tapping a sheet row flies to that wanderer', w and abs(g['tx'] - w[0]['x']) < 0.06 and not ph.page.locator('#layer .scrim').count(), (g, w))
+    bar(ph); ph.ev('() => { window.__WV.W.fit(); }')
 
 def t_online(browser):
     RELAY.alerts.clear()
@@ -485,9 +507,99 @@ def t_sound(pw, proto='GGWAVE_PROTOCOL_ULTRASOUND_FAST'):
     no_errors('sound host', A); A.ctx.close(); shutil.rmtree(tmp, ignore_errors=True)
     return ok
 
+# ---- three to five players ----
+def seat_phone(phs):
+    a = phs[0].ev('() => window.__WV.E.actor(window.__WV.S)')
+    for p in phs:
+        if p.ev('() => window.__WV.G.mySeat') == a: return p
+    return None
+def play_many(phs, rng, turns, label='multi', undo_at=()):
+    """Play on whichever phone holds the seat to play; every other phone must receive each move."""
+    for i in range(turns):
+        if phs[0].ev('() => window.__WV.S.phase') != 'play': break
+        if i in undo_at:
+            last = phs[0].ev('() => window.__WV.S.by'); me = next((p for p in phs if p.ev('() => window.__WV.G.mySeat') == last), None)
+            if me and me.ev('() => window.__WV.canUndo()'):
+                n0 = me.moves(); bar(me); me.click('[data-act=undo]'); me.click('[data-act=undook]')
+                for p in phs:
+                    if p is not me: wait_moves(p, n0 + 1)
+                time.sleep(0.3); hs = [p.hash() for p in phs]
+                check(label + ': take-back reaches every phone', len(set(hs)) == 1, hs); continue
+        me = seat_phone(phs)
+        if not me: return check(label + ': the seat to play is held (turn %d)' % i, False)
+        n0 = me.moves()
+        if not play_one(me, rng): me.shot('fail-%s-%d' % (label, i)); return check(label + ': move %d registered' % i, False)
+        for p in phs:
+            if p is not me and not wait_moves(p, n0 + 1, 15): return check(label + ': move %d reached %s' % (i, p.name), False, (p.moves(), n0 + 1))
+    time.sleep(0.4); hs = [p.hash() for p in phs]
+    return check(label + ': %d phones in step (%s)' % (len(phs), hs[0]), len(set(hs)) == 1, hs)
+def t_multi(browser):
+    rng = random.Random(33)
+    # pass and play with four
+    L = Phone(new_ctx(browser), 'L4'); L.page.goto(URL); L.page.fill('#myname', 'Ana')
+    L.click('[data-act=nplay][data-n="4"]'); L.click('[data-act=local]')
+    L.page.wait_for_selector('#rnD', timeout=5000)
+    for s_, n_ in zip('ABCD', ['Ana', 'Ben', 'Cy', 'Dee']): L.page.fill('#rn' + s_, n_)
+    L.click('[data-act=rename]')
+    check('multi: four player chips', L.page.locator('.chips2.n4 .pchip').count() == 4)
+    check('multi: names saved', L.ev('() => Object.values(window.__WV.S.names).join()') == 'Ana,Ben,Cy,Dee')
+    order = []
+    for i in range(9): order.append(L.ev('() => window.__WV.S.cur')); play_one(L, rng)
+    check('multi: pass and play goes round the four seats', ''.join(order) == 'ABCDABCDA', order)
+    check('multi: pass screen names the next player', L.ev('() => window.__WV.ui.gate') == L.ev('() => window.__WV.S.cur'))
+    L.shot('multi-local4-gate'); bar(L); time.sleep(0.6); L.shot('multi-local4')
+    for _ in range(220):
+        if L.ev('() => window.__WV.S.phase') != 'play': break
+        play_one(L, rng)
+    time.sleep(3.5)
+    check('multi: four-player game ends with a score column for each player', L.ev('() => window.__WV.S.phase') == 'over' and L.page.locator('table.score.n4 tr.tot td').count() == 5)
+    L.shot('multi-over4'); no_errors('multi pass and play', L); L.ctx.close()
+    # online with three: the third player joins late, mid-game
+    A = Phone(new_ctx(browser), 'A3'); B = Phone(new_ctx(browser), 'B3'); C = Phone(new_ctx(browser), 'C3')
+    A.page.goto(URL); A.page.fill('#myname', 'Ana'); A.click('[data-act=nplay][data-n="3"]'); A.click('[data-act=hostnet]'); bar(A)
+    code = A.ev('() => window.__WV.G.gid')
+    check('multi: hosted game has three seats', A.ev('() => window.__WV.S.seats.join("")') == 'ABC')
+    check('multi: host sees who is still missing', 'waiting for 2 more' in A.page.locator('.banners').inner_text())
+    join_code(B, 'Ben', code)
+    check('multi: first guest gets seat B', B.ev('() => window.__WV.G.mySeat') == 'B')
+    A.page.wait_for_function('() => window.__WV.G.names.B === "Ben"', timeout=15000)
+    ok = play_many([A, B], rng, 2, label='multi-early')
+    time.sleep(0.5); A.shot('multi-wait3')
+    check('multi: everyone waits for the empty third seat', 'third player to join' in A.page.locator('.dockmain').inner_text(), A.page.locator('.dockmain').inner_text())
+    C.page.goto(URL); C.page.fill('#myname', 'Cy'); C.click('[data-act=joinnet]'); C.page.fill('#jcode', code); C.click('[data-act=joingo]')
+    try: C.page.wait_for_selector('[data-act=joinnew]', timeout=20000); okj = True
+    except Exception: okj = False
+    check('multi: a late joiner is offered the open seat', okj and C.page.locator('[data-act=resumeas]').count() == 2)
+    C.shot('multi-latejoin')
+    if okj: C.click('[data-act=joinnew]')
+    try: C.page.wait_for_function('() => window.__WV.G && window.__WV.G.mySeat === "C"', timeout=20000); okc = True
+    except Exception: okc = False
+    check('multi: late joiner gets seat C', okc, C.ev('() => window.__WV.G && [window.__WV.G.mySeat, window.__WV.G.awaitSeat]'))
+    for p in (A, B): p.page.wait_for_function('() => window.__WV.G.names.C === "Cy"', timeout=15000)
+    C.page.wait_for_function('() => window.__WV.G.names.B === "Ben" && window.__WV.G.names.A === "Ana"', timeout=15000)
+    check('multi: every phone knows every name', True)
+    play_many([A, B, C], rng, 14, undo_at=(4, 9))
+    bar(A); B.shot('multi-online3')
+    # a fourth phone: the game is full, so it can only take over a seat (here: Cy moves to a new phone)
+    D = Phone(new_ctx(browser), 'D3'); D.page.goto(URL); D.page.fill('#myname', 'Cy'); D.click('[data-act=joinnet]'); D.page.fill('#jcode', code); D.click('[data-act=joingo]')
+    try: D.page.wait_for_selector('[data-act=resumeas][data-s=C]', timeout=20000); okd = True
+    except Exception: okd = False
+    check('multi: a full game offers only its three players', okd and D.page.locator('[data-act=resumeas]').count() == 3 and not D.page.locator('[data-act=joinnew]').count())
+    if okd:
+        D.click('[data-act=resumeas][data-s=C]'); time.sleep(1); C.ctx.close()
+        check('multi: Cy carries on from a new phone', D.ev('() => window.__WV.G.mySeat') == 'C' and D.hash() == A.hash())
+        ok = play_many([A, B, D], rng, 220)
+        check('multi: three-player game plays to the end', ok and A.ev('() => window.__WV.S.phase') == 'over')
+        time.sleep(4)
+        same = len({p.ev('() => JSON.stringify([window.__WV.S.score, window.__WV.S.winner])') for p in (A, B, D)}) == 1
+        check('multi: all three phones agree on the final scores', same)
+        A.shot('multi-over3')
+        no_errors('multi online', A, B, D)
+    for p in (A, B, D): p.ctx.close()
+
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
          ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('reopen', lambda pw, b: t_reopen(pw)),
-         ('offline', lambda pw, b: t_offline(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+         ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
     for name, fn in TESTS:

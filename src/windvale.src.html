@@ -31,7 +31,7 @@ LAYOUT: full-screen 3D canvas; top bar + score chips; bottom dock with the tile 
 --ink:#3a2f22;--dim:rgba(58,47,34,.74);--faint:rgba(58,47,34,.46);
 --paper:#fffaf0;--paper2:#f5ead2;--glass:rgba(255,250,240,.9);--line:rgba(120,90,50,.2);
 --leaf:#5f9d3a;--leaf2:#3f7a28;--skyc:#4f9fd8;--gold:#e3a83a;--gold2:#b9801a;--terra:#d0643c;
---A:#e0583a;--A2:#ffd9cf;--B:#3a7fd5;--B2:#d4e5fb;--ok:#3a9e58;--bad:#d2453a;
+--A:#e0583a;--A2:#ffd9cf;--B:#3a7fd5;--B2:#d4e5fb;--C:#e3a21f;--C2:#fcefc8;--D:#8e5cc4;--D2:#e9ddf7;--E:#4a525e;--E2:#dfe3e9;--ok:#3a9e58;--bad:#d2453a;
 --r:14px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#a8d8f0;overflow:hidden}
@@ -63,12 +63,13 @@ h1,h2,h3,.ff{font-family:Fraunces,Georgia,serif;letter-spacing:.01em}
 /* score chips */
 .chips2{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 60px);display:flex;gap:8px;padding:0 10px;pointer-events:none;justify-content:center}
 .pchip{pointer-events:auto;flex:1 1 0;max-width:300px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:16px;text-align:left;min-height:52px;position:relative}
-.pchip.A{--sc:var(--A);--sc2:var(--A2)}.pchip.B{--sc:var(--B);--sc2:var(--B2)}
+.pchip.A{--sc:var(--A);--sc2:var(--A2)}.pchip.B{--sc:var(--B);--sc2:var(--B2)}.pchip.C{--sc:var(--C);--sc2:var(--C2)}.pchip.D{--sc:var(--D);--sc2:var(--D2)}.pchip.E{--sc:var(--E);--sc2:var(--E2)}
 .pchip .av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--sc);box-shadow:0 2px 6px rgba(0,0,0,.2),inset 0 -3px 0 rgba(0,0,0,.15)}
 .pchip .av svg{width:22px;height:22px}
 .pchip .pn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.1}
 .pchip .pn b{font:800 15px Fraunces,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip .pn span{display:flex;gap:1px;margin-top:3px;flex-wrap:nowrap;overflow:hidden}
+.pchip .pn .pips{cursor:pointer;padding:5px 3px 5px 0;margin:-2px 0 -5px}.featbtn{display:block;width:100%;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;border-radius:12px}.featbtn:active{background:rgba(58,47,34,.06)}
 .pchip .pn span i{width:7px;height:11px;border-radius:4px 4px 2px 2px;background:var(--sc);opacity:.9}.pchip .pn span i.off{background:rgba(58,47,34,.16)}
 .pchip .sc{font:800 26px Fraunces,serif;color:var(--ink);min-width:34px;text-align:right}
 .pchip.active{box-shadow:0 6px 22px rgba(30,60,90,.2),inset 0 0 0 2.5px var(--sc),0 0 18px color-mix(in srgb,var(--sc) 40%,transparent)}
@@ -119,7 +120,7 @@ h1,h2,h3,.ff{font-family:Fraunces,Georgia,serif;letter-spacing:.01em}
 .pill.ghost{background:rgba(255,255,255,.6);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .pill .ic{width:20px;height:20px}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:14px;background:rgba(120,90,50,.09);font-size:13.5px;font-weight:800;box-shadow:inset 0 0 0 1px var(--line)}
-.chip.A{background:var(--A2);color:#8a2a14}.chip.B{background:var(--B2);color:#1d4f91}.chip.good{background:rgba(58,158,88,.15);color:#246b3a}
+.chip.A{background:var(--A2);color:#8a2a14}.chip.B{background:var(--B2);color:#1d4f91}.chip.C{background:var(--C2);color:#6e4a06}.chip.D{background:var(--D2);color:#4f2c7c}.chip.E{background:var(--E2);color:#2a3038}.chip.good{background:rgba(58,158,88,.15);color:#246b3a}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(120,90,50,.08);border-radius:14px;padding:4px}
 .seg button{min-height:44px;border-radius:11px;font-weight:800}.seg button.on{background:var(--leaf);color:#fff}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--line)}
@@ -168,6 +169,8 @@ table.score td,table.score th{padding:6px 4px;border-bottom:1px solid var(--line
 table.score td:first-child,table.score th:first-child{text-align:left}
 table.score tr.tot td{font-weight:800;font-size:20px;border-bottom:0;font-family:Fraunces,serif}
 table.score .win{color:var(--leaf2)}
+table.score.n3 th,table.score.n4 th,table.score.n5 th{font-size:13px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.score.n4,table.score.n5{font-size:13px}table.score.n4 td,table.score.n5 td,table.score.n4 th,table.score.n5 th{padding:5px 2px}table.score.n5 tr.tot td{font-size:17px}
 .banner{text-align:center;padding:6px 0 4px}
 .banner svg{width:130px;height:96px}
 .banner h2{font-size:28px;padding:0}
@@ -259,6 +262,19 @@ table.score .win{color:var(--leaf2)}
 .banners{padding:0 62px 0 10px}
 .nogl{z-index:3;pointer-events:auto}
 .confetti{width:9px;height:12px}
+/* three to five players on a phone: smaller chips; with four or five the name sits under the avatar and score */
+@media (max-width:899px){
+ .chips2.n3,.chips2.n4,.chips2.n5{gap:5px;padding:0 6px}
+ .chips2.n3 .pchip,.chips2.n4 .pchip,.chips2.n5 .pchip{gap:5px;padding:5px 7px;border-radius:14px;min-height:48px}
+ .chips2.n3 .pchip .pn b{font-size:13px}.chips2.n3 .pchip .sc{font-size:21px;min-width:0}.chips2.n3 .pchip .pn span i{width:5px;height:9px}
+ .chips2.n4 .pchip,.chips2.n5 .pchip{flex-wrap:wrap;justify-content:center;align-content:center;row-gap:1px}
+ .chips2.n4 .pchip .av,.chips2.n5 .pchip .av,.chips2.n4 .pchip .av svg,.chips2.n5 .pchip .av svg{width:24px;height:24px}
+ .chips2.n4 .pchip .sc,.chips2.n5 .pchip .sc{font-size:19px;min-width:0;text-align:left}
+ .chips2.n4 .pchip .pn,.chips2.n5 .pchip .pn{order:3;flex:1 0 100%;align-items:center}
+ .chips2.n4 .pchip .pn b,.chips2.n5 .pchip .pn b{font:800 11px Nunito;max-width:100%}.chips2.n4 .pchip .pn b small,.chips2.n5 .pchip .pn b small{display:none}
+ .chips2.n4 .pchip .pn span,.chips2.n5 .pchip .pn span{display:none}
+ .chips2.n4 .turnpip,.chips2.n5 .turnpip{font-size:8.5px;padding:1px 5px}
+}
 @media (min-width:900px){.toast{top:calc(env(safe-area-inset-top) + 70px)}.banners{padding:0}}
 @media (max-height:700px){.coach .mascot{display:none}.sug{min-height:36px;padding:4px 9px}.panel2{padding:8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -286,7 +302,13 @@ import * as THREE from './three.module.min.js';
 // ===== RULES ENGINE: pure and deterministic. newGame({gid}) and apply(state, move) -> new state =====
 const E = (() => {
 const MEEPLES = 7;
-const opp = s => s === 'A' ? 'B' : 'A';
+// 2 to 5 players sit in seats A-E and play in that order. A two-player game keeps exactly the state it always had (no seats list).
+const SEATS = ['A', 'B', 'C', 'D', 'E'];
+const seatsOf = S => (S && S.seats) || ['A', 'B'];
+const nextSeat = (S, s) => { const L = seatsOf(S); return L[(L.indexOf(s) + 1) % L.length]; };
+const per = (L, f) => { const o = {}; L.forEach(s => o[s] = f(s)); return o; };
+const held = g => SEATS.some(s => g.mee[s] > 0);
+const opp = s => s === 'A' ? 'B' : 'A';   // two-player games only
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];          // sides N E S W; y grows to the south
 // Each side has 3 ports, numbered clockwise from the north-west corner: N 0 1 2, E 3 4 5, S 6 7 8, W 9 10 11.
 const SIDEP = s => [3 * s, 3 * s + 1, 3 * s + 2];
@@ -385,7 +407,7 @@ function analyze(S){
   P.forEach((p, i) => { const T = TYPES[p.t];
     T.F.forEach((f, fi) => {
       const id = gOf(i, fi); let g = G.get(id);
-      if (!g){ g = {id, k:f.k, tiles:new Set(), members:[], sh:0, open:0, mee:{A:0, B:0}, adj:new Set(), ns:0, done:false}; G.set(id, g); }
+      if (!g){ g = {id, k:f.k, tiles:new Set(), members:[], sh:0, open:0, mee:{A:0, B:0, C:0, D:0, E:0}, adj:new Set(), ns:0, done:false}; G.set(id, g); }
       g.members.push([i, fi]); g.tiles.add(i); g.sh += f.sh || 0;
       if (f.k === 'c' || f.k === 'r') for (const cs of f.sides){ const ws = (cs + p.r) % 4; if (!M.has(key(p.x + DX[ws], p.y + DY[ws]))) g.open++; }
       if (f.k === 's'){ let c = 0; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if ((dx || dy) && M.has(key(p.x + dx, p.y + dy))) c++; g.ns = c; }
@@ -398,7 +420,7 @@ function analyze(S){
   }
   return {G, gOf, M, off};
 }
-function winners(g){ const a = g.mee.A, b = g.mee.B, m = Math.max(a, b); if (!m) return []; return ['A', 'B'].filter(s => g.mee[s] === m); }
+function winners(g){ const m = Math.max(...SEATS.map(s => g.mee[s] || 0)); if (!m) return []; return SEATS.filter(s => g.mee[s] === m); }
 // points a feature is worth: finished during play (end=false) or still open when the game ends (end=true)
 function value(g, end, A){
   if (g.k === 'c') return (end ? 1 : 2) * (g.tiles.size + g.sh);
@@ -413,12 +435,13 @@ const tileLabel = t => { const n = TYPES[t].n; return (/^[AEIOU]/.test(n) ? 'an 
 const zero = () => ({c:0, r:0, s:0, f:0});
 
 function newGame(o){
-  const gid = o.gid; let seed = fnv32('windvale:' + gid);
+  const gid = o.gid; let seed = fnv32('windvale:' + gid); const n = Math.max(2, Math.min(5, (o.n | 0) || 2)), L = SEATS.slice(0, n);
   const deck = [];
   TYPES.forEach(t => { for (let i = 0; i < t.k - (t.id === START ? 1 : 0); i++) deck.push(t.id); });
   for (let i = deck.length - 1; i > 0; i--){ let r; [r, seed] = rnd(seed); const j = Math.floor(r * (i + 1)); const x = deck[i]; deck[i] = deck[j]; deck[j] = x; }
   const S = {id:gid, v:0, turn:0, cur:'A', by:null, deck, tile:null, placed:[{x:0, y:0, t:START, r:0, m:null}],
-    score:{A:0, B:0}, left:{A:MEEPLES, B:MEEPLES}, pts:{A:zero(), B:zero()}, fin:null, phase:'play', disc:[], log:[], fx:[], winner:null};
+    score:per(L, () => 0), left:per(L, () => MEEPLES), pts:per(L, zero), fin:null, phase:'play', disc:[], log:[], fx:[], winner:null};
+  if (n > 2) S.seats = L;
   draw(S);
   return S;
 }
@@ -445,7 +468,7 @@ function why(S, a){
     const T = TYPES[S.tile]; if (a.f >= T.F.length) return 'There is no such spot on this tile.';
     if (S.left[S.cur] <= 0) return 'You have no wanderers left.';
     const g = groupAfter(S, a.x, a.y, a.r, a.f);
-    if (g.mee.A || g.mee.B) return `Someone already has a wanderer on that ${featName(T.F[a.f])}.`;
+    if (held(g)) return `Someone already has a wanderer on that ${featName(T.F[a.f])}.`;
   }
   return '';
 }
@@ -458,10 +481,10 @@ function meepleOptions(S, x, y, r){
   if (S.left[S.cur] <= 0 || S.tile == null) return [];
   const tmp = {placed:S.placed.concat([{x, y, t:S.tile, r, m:null}])};
   const A = analyze(tmp), i = tmp.placed.length - 1;
-  return TYPES[S.tile].F.map((f, fi) => fi).filter(fi => { const g = A.G.get(A.gOf(i, fi)); return !g.mee.A && !g.mee.B; });
+  return TYPES[S.tile].F.map((f, fi) => fi).filter(fi => !held(A.G.get(A.gOf(i, fi))));
 }
 function scoreGroup(S, g, end, A, cause){
-  const w = winners(g), pts = value(g, end, A), back = {A:0, B:0};
+  const w = winners(g), pts = value(g, end, A), back = per(seatsOf(S), () => 0);
   if (w.length && pts) w.forEach(s => { S.score[s] += pts; if (end){ S.fin[s][g.k] += pts; } else S.pts[s][g.k] += pts; });
   if (!end) for (const [i, fi] of g.members){ const p = S.placed[i]; if (p.m && p.m.f === fi){ back[p.m.s]++; S.left[p.m.s]++; p.m = null; } }
   S.fx.push({k:'score', g:g.k, tiles:[...g.tiles], who:w, pts, back, end, size:g.tiles.size, sh:g.sh, cause});
@@ -486,12 +509,12 @@ function apply(S0, a){
     TYPES[S.placed[k].t].F.forEach((f, fi) => { if (f.k === 's') touched.add(A.gOf(k, fi)); });
   }
   for (const id of touched){ const g = A.G.get(id); if (g.done) scoreGroup(S, g, false, A, ti); }
-  S.cur = opp(me); draw(S);
+  S.cur = nextSeat(S, me); draw(S);
   if (S.tile == null) finish(S);
   return S;
 }
 function finish(S){
-  const A = analyze(S); S.fin = {A:zero(), B:zero()};
+  const A = analyze(S), L = seatsOf(S); S.fin = per(L, zero);
   S.log.push({w:null, t:'The last tile is down. Final scoring:', v:S.v, n:S.turn, end:true});
   for (const k of ['c', 'r', 's', 'f']) for (const g of A.G.values()){
     if (g.k !== k || g.done || !winners(g).length) continue;
@@ -499,13 +522,13 @@ function finish(S){
     scoreGroup(S, g, true, A, -1);
   }
   S.phase = 'over'; S.cur = null;
-  const a = S.score.A, b = S.score.B;
-  S.winner = a === b ? {who:null, draw:true} : {who:a > b ? 'A' : 'B', draw:false};
+  const top = Math.max(...L.map(s => S.score[s])), tied = L.filter(s => S.score[s] === top);
+  S.winner = tied.length > 1 ? {who:null, draw:true, tied} : {who:tied[0], draw:false};
   S.fx.push({k:'over'});
 }
 // what is still to come: counts of each tile kind left (current tile included)
 function remaining(S){ const c = Array(TYPES.length).fill(0); S.deck.forEach(t => c[t]++); if (S.tile != null) c[S.tile]++; return c; }
-return {TYPES, START, TOTAL, MEEPLES, DX, DY, SIDEP, MATCH, opp, clone, key, boardMap, fits, frontier, rotations, placements, analyze, winners, value,
+return {TYPES, START, TOTAL, MEEPLES, SEATS, seatsOf, nextSeat, held, DX, DY, SIDEP, MATCH, opp, clone, key, boardMap, fits, frontier, rotations, placements, analyze, winners, value,
   featName, tileLabel, newGame, apply, why, actor, meepleOptions, groupAfter, remaining, sideAt, fnv32, rnd, KN};
 })();
 /*@@ENGINE-END@@*/
@@ -655,7 +678,8 @@ function decode(c){
   throw new Error('Unknown move code ' + c);
 }
 // A game is replayed as a short stack of states so 'u' (take back) can pop the last one.
-function fresh(G){ return E.newGame({gid:G.gid}); }
+function fresh(G){ return E.newGame({gid:G.gid, n:G.n || 2}); }
+const seatsN = n => E.SEATS.slice(0, Math.max(2, Math.min(5, n || 2)));
 function step(stack, code){
   const top = stack[stack.length - 1];
   if (code === 'u'){
@@ -673,8 +697,12 @@ function replay(G, upto){
   for (let i = 0; i < n; i++) st = step(st, G.moves[i]);
   return st;
 }
-// ---- messages (each <= 16 chars, except the internet-only snapshot S)
-const msgN = (G) => 'N' + G.gid + '1' + G.hostSeat + cleanName(G.names[G.hostSeat]);
+// ---- messages (each <= 16 chars, except the internet-only snapshot S and seat grant K)
+// N's option digit is 1 for two players, or the number of players (3-5): those games are internet-only and seat their guests with H/K.
+const msgN = (G) => 'N' + G.gid + ((G.n || 2) > 2 ? String(G.n) : '1') + G.hostSeat + cleanName(G.names[G.hostSeat]);
+const msgH = (G) => 'H' + G.gid + G.nonce + cleanName(myNameOf(G)).slice(0, 7);         // a guest asks the host for a seat
+const msgK = (G, seat, nonce, name) => 'K' + G.gid + seat + nonce + cleanName(name);     // the host gives that guest a seat (- when full)
+const myNameOf = G => G.names[G.mySeat] || G.joinName || 'Guest';
 const msgJ = (G) => 'J' + G.gid + cleanName(G.names[E.opp(G.hostSeat)]);
 const msgM = (G, i, chk) => 'M' + G.gid + b36(i, 2) + G.moves[i] + chk;
 const msgX = (G, seat) => 'X' + G.gid + seat;
@@ -683,28 +711,37 @@ const msgA = (G, seat, id) => 'A' + G.gid + seat + (id || '-');      // my turn-
 const msgR = (G) => 'R' + G.gid + b36(Math.min(G.moves.length, 1295), 2) + rand3();   // catch-up request: "I have this many moves"
 // Snapshot (internet only): the whole game in one line, so a phone or computer that only knows the code can resume it.
 // host seat is A/B, or L for a pass-and-play game handed to another device.
-const msgS = (G) => 'S' + G.gid + (G.role === 'local' ? 'L' : (G.hostSeat || 'A')) + '|' + cleanName(G.names.A) + '|' + cleanName(G.names.B) + '|' + G.moves.join('.');
+const msgS = (G) => 'S' + G.gid + (G.role === 'local' ? 'L' : (G.hostSeat || 'A')) + '|' + seatsN(G.n).map(s => cleanName(G.names[s])).join('|') + '|' + G.moves.join('.');
 function parse(t){
   t = String(t || '').trim();
   if (t[0] === 'S' && t.length > 7){
     const gid = t.slice(1, 6), hs = t[6], parts = t.slice(7).split('|');
-    if (!/^[0-9a-z]{5}$/.test(gid) || !/^[ABL]$/.test(hs) || parts.length !== 4 || parts[0] !== '') return null;
-    const moves = parts[3] ? parts[3].split('.') : [];
+    if (!/^[0-9a-z]{5}$/.test(gid) || !/^[A-EL]$/.test(hs) || parts.length < 4 || parts.length > 7 || parts[0] !== '') return null;
+    const n = parts.length - 2, last = parts[n + 1], moves = last ? last.split('.') : [];
     if (moves.some(c => c !== 'u' && !/^p[0-9a-z]{4}[0-3][0-9a-z-]$/.test(c))) return null;
-    return {type:'S', gid, hostSeat:hs, names:{A:cleanName(parts[1]) || 'Player 1', B:cleanName(parts[2]) || 'Player 2'}, moves};
+    if (hs !== 'L' && E.SEATS.indexOf(hs) >= n) return null;
+    const names = {}; seatsN(n).forEach((s, i) => names[s] = cleanName(parts[i + 1]) || 'Player ' + (i + 1));
+    return {type:'S', gid, hostSeat:hs, n, names, moves};
+  }
+  if (t[0] === 'K' && t.length >= 10 && t.length <= 18){
+    const gid = t.slice(1, 6), seat = t[6], nonce = t.slice(7, 10);
+    if (!/^[0-9a-z]{5}$/.test(gid) || !/^[A-E-]$/.test(seat) || !/^[0-9a-z]{3}$/.test(nonce)) return null;
+    return {type:'K', gid, seat:seat === '-' ? null : seat, nonce, name:cleanName(t.slice(10)) || 'Guest'};
   }
   if (t.length < 7 || t.length > 16) return null;
   const type = t[0], gid = t.slice(1, 6); if (!/^[0-9a-z]{5}$/.test(gid)) return null;
   const rest = t.slice(6);
-  if (type === 'N'){ if (rest.length < 2 || !/[AB]/.test(rest[1])) return null; return {type, gid, opts:rest[0], hostSeat:rest[1], name:cleanName(rest.slice(2)) || 'Host'}; }
+  if (type === 'N'){ if (rest.length < 2 || !/[A-E]/.test(rest[1])) return null; const n = /[3-5]/.test(rest[0]) ? +rest[0] : 2; if (E.SEATS.indexOf(rest[1]) >= n) return null;
+    return {type, gid, opts:rest[0], n, hostSeat:rest[1], name:cleanName(rest.slice(2)) || 'Host'}; }
   if (type === 'J') return {type, gid, name:cleanName(rest) || 'Guest'};
+  if (type === 'H'){ if (!/^[0-9a-z]{3}/.test(rest)) return null; return {type, gid, nonce:rest.slice(0, 3), name:cleanName(rest.slice(3)) || 'Guest'}; }
   if (type === 'M'){ if (rest.length < 4) return null; const code = rest.slice(2, -1); if (code !== 'u' && !/^p[0-9a-z]{4}[0-3][0-9a-z-]$/.test(code)) return null; return {type, gid, i:parseInt(rest.slice(0, 2), 36), code, chk:rest.slice(-1)}; }
-  if (type === 'X' || type === 'Y'){ if (!/^[AB]$/.test(rest)) return null; return {type, gid, seat:rest}; }
-  if (type === 'A'){ if (!/^[AB]([0-9a-z]{8}|-)$/.test(rest)) return null; return {type, gid, seat:rest[0], id:rest[1] === '-' ? null : rest.slice(1)}; }
+  if (type === 'X' || type === 'Y'){ if (!/^[A-E]$/.test(rest)) return null; return {type, gid, seat:rest}; }
+  if (type === 'A'){ if (!/^[A-E]([0-9a-z]{8}|-)$/.test(rest)) return null; return {type, gid, seat:rest[0], id:rest[1] === '-' ? null : rest.slice(1)}; }
   if (type === 'R'){ if (!/^[0-9a-z]{5}$/.test(rest)) return null; return {type, gid, n:parseInt(rest.slice(0, 2), 36), nonce:rest.slice(2)}; }
   return null;
 }
-return {encode, decode, step, replay, fresh, check, shortHash, stateHash, newGid, cleanName, msgN, msgJ, msgM, msgX, msgY, msgA, msgR, msgS, parse, fnv, UNDO_DEPTH};
+return {encode, decode, step, replay, fresh, seatsN, check, shortHash, stateHash, newGid, rand3, cleanName, msgN, msgJ, msgH, msgK, msgM, msgX, msgY, msgA, msgR, msgS, parse, fnv, UNDO_DEPTH};
 })();
 /*@@PROTO-END@@*/
 /*@@NET-BEGIN@@*/
@@ -1246,7 +1283,7 @@ function mats(){
     slot: new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.22, depthWrite:false, side:THREE.DoubleSide}),
     frame: new THREE.MeshBasicMaterial({color:0xfffbe8, transparent:true, opacity:.9, depthWrite:false}),
     meeple: new THREE.MeshLambertMaterial({vertexColors:true}),
-    seatRing:{A:new THREE.MeshBasicMaterial({color:0xe0583a, transparent:true, opacity:.6, depthWrite:false}), B:new THREE.MeshBasicMaterial({color:0x3a7fd5, transparent:true, opacity:.6, depthWrite:false})},
+    seatRing:Object.fromEntries(Object.entries(SEATCOL).map(([k, c]) => [k, new THREE.MeshBasicMaterial({color:new THREE.Color(c), transparent:true, opacity:.6, depthWrite:false})])),
     flagA: new THREE.MeshLambertMaterial({map:flagTex('#f2c14e', '#fff7e0'), side:THREE.DoubleSide}),
     flagB: new THREE.MeshLambertMaterial({map:flagTex('#4f8fd6', '#fff7e0'), side:THREE.DoubleSide}),
     smoke: cloudMat(0xffffff, .5),
@@ -2205,6 +2242,8 @@ function folkUpdate(sec){
 }
 // ---------- little surprises for sharp eyes: a kissing couple with a floating heart, a border collie working a flock, a black sheep,
 // a child flying a kite, someone fishing at a pond, and a hot-air balloon drifting round the island
+// the five seat colours: ember red, lake blue, sunflower gold, heather purple, slate grey (and lighter ones for sparkles)
+const SEATCOL = {A:'#e0583a', B:'#3a7fd5', C:'#e3a21f', D:'#8e5cc4', E:'#4a525e'}, SEATFX = {A:'#ff8a5c', B:'#6fb0ff', C:'#ffd25e', D:'#b98cf0', E:'#aab6c6'};
 const EGG = {black:[col('#2a2630'), col('#5a5462')], dogK:col('#26242a'), dogW:col('#f4f0e8'), heart:col('#ff5f86'), kite:[col('#e8473a'), col('#ffd25a'), col('#4f8fd6')], bobber:col('#e8473a'), hisHair:col('#5e3f27'), herHair:col('#76502f')};
 const _ek = new THREE.Vector3(), _eq = new THREE.Quaternion(), _ep = new THREE.Vector3(), _es = new THREE.Vector3(), _em = new THREE.Matrix4();
 // add a shape tilted by th towards the heading a (heading: direction (sin a, cos a) in the ground plane)
@@ -3468,7 +3507,7 @@ function meepleGeo(seat, lying){
   const key = seat + (lying ? 'L' : 'S'); if (MEE[key]) return MEE[key];
   const PRm = prims();
   if (!MEE.body){ const prof = [[0, 0], [.05, 0], [.055, .012], [.052, .034], [.044, .058], [.033, .076], [.02, .087], [0, .09]].map(([x, y]) => new THREE.Vector2(x, y)); MEE.body = prim(new THREE.LatheGeometry(prof, 14)); }
-  const sc = col(seat === 'A' ? '#e0583a' : '#3a7fd5'), scL = sc.clone().offsetHSL(0, -.05, .14), scD = sc.clone().offsetHSL(0, 0, -.07);
+  const sc = col(SEATCOL[seat] || SEATCOL.A), scL = sc.clone().offsetHSL(0, -.05, .14), scD = sc.clone().offsetHSL(0, 0, -.07);
   const skin = col('#f8dcc2'), straw = col('#efcb72'), dark = col('#2a2630'), blush = col('#f39a9a'), wood = col('#7a5536');
   const Mm = new Mesher(false), base = new THREE.Matrix4();
   if (lying) base.makeTranslation(0, .047, .06).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
@@ -3510,9 +3549,9 @@ function setGhosts(cells){
 let preview = null;
 function setPreview(pv){
   // pv: {t, x, y, r, lift} or null
-  if (!pv){ if (preview){ previewGroup.remove(preview.o.group); disposeTile(preview.o); preview = null; } return poke(); }
+  if (!pv){ if (preview){ previewGroup.remove(preview.holder); disposeTile(preview.o); preview = null; } return poke(); }
   if (!preview || preview.t !== pv.t){
-    if (preview){ previewGroup.remove(preview.o.group); disposeTile(preview.o); }
+    if (preview){ previewGroup.remove(preview.holder); disposeTile(preview.o); }
     const o = buildTile({x:0, y:0, t:pv.t, r:0, m:null}, {noUnder:false}); o.group.position.set(0, 0, 0); o.group.rotation.y = 0;
     const holder = new THREE.Group(); holder.add(o.group);
     if (!MEE.pframe){ const sh = new THREE.Shape(); sh.moveTo(-.53, -.53); sh.lineTo(.53, -.53); sh.lineTo(.53, .53); sh.lineTo(-.53, .53); sh.lineTo(-.53, -.53); const h = new THREE.Path(); h.moveTo(-.5, -.5); h.lineTo(-.5, .5); h.lineTo(.5, .5); h.lineTo(.5, -.5); h.lineTo(-.5, -.5); sh.holes.push(h); MEE.pframe = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2); }
@@ -3528,12 +3567,12 @@ const iconCache = {};
 function iconTex(kind, sel, seat){
   const k = kind + (sel ? '1' : '0') + (seat || ''); if (iconCache[k]) return iconCache[k];
   const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
-  c.beginPath(); c.arc(64, 64, 56, 0, TAU); c.fillStyle = sel ? (seat === 'B' ? '#3a7fd5' : '#e0583a') : '#fffaf0'; c.fill();
+  c.beginPath(); c.arc(64, 64, 56, 0, TAU); c.fillStyle = sel ? (SEATCOL[seat] || SEATCOL.A) : '#fffaf0'; c.fill();
   c.lineWidth = 8; c.strokeStyle = sel ? '#fff' : '#5f9d3a'; c.stroke();
   c.save(); c.translate(64, 66); c.fillStyle = sel ? '#fff' : '#3f7a28'; c.strokeStyle = c.fillStyle; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round';
   if (kind === 'c'){ c.beginPath(); c.moveTo(-30, 2); c.lineTo(0, -26); c.lineTo(30, 2); c.closePath(); c.fill(); c.fillRect(-21, 0, 42, 26); }
   else if (kind === 'r'){ c.beginPath(); c.moveTo(-20, 30); c.bezierCurveTo(-26, 4, 22, 6, 14, -30); c.stroke(); }
-  else if (kind === 's'){ c.beginPath(); c.moveTo(-24, 28); c.lineTo(-24, -4); c.lineTo(0, -26); c.lineTo(24, -4); c.lineTo(24, 28); c.closePath(); c.fill(); c.fillStyle = sel ? (seat === 'B' ? '#3a7fd5' : '#e0583a') : '#fffaf0'; c.fillRect(-6, 8, 12, 20); }
+  else if (kind === 's'){ c.beginPath(); c.moveTo(-24, 28); c.lineTo(-24, -4); c.lineTo(0, -26); c.lineTo(24, -4); c.lineTo(24, 28); c.closePath(); c.fill(); c.fillStyle = sel ? (SEATCOL[seat] || SEATCOL.A) : '#fffaf0'; c.fillRect(-6, 8, 12, 20); }
   else { for (let i = 0; i < 5; i++){ const a = i / 5 * TAU; c.beginPath(); c.arc(Math.cos(a) * 15, Math.sin(a) * 15 - 4, 11, 0, TAU); c.fill(); } c.fillStyle = sel ? '#ffe9a8' : '#e3a83a'; c.beginPath(); c.arc(0, -4, 9, 0, TAU); c.fill(); }
   c.restore();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return iconCache[k] = t;
@@ -3569,6 +3608,15 @@ function dropIn(o, from){
   tween(520, k => { const e = easeOutBounce(k); g.position.y = y0 * (1 - e); g.scale.setScalar(.92 + .08 * Math.min(1, k * 1.5)); }, () => { g.position.y = 0; g.scale.setScalar(1); dust(tx, tz); });
 }
 function liftAway(o){ const g = o.group; tween(380, k => { g.position.y = k * k * 1.2; g.traverse(m => { if (m.material && !m.material._fade){ } }); }, () => { tileGroup.remove(g); disposeTile(o); }); }
+// the wanderers a seat has out on the island, in the order they were placed; showWanderer flies the camera to one and makes it hop
+function wanderersOf(seat){ const out = []; for (const [k, m] of meeples){ const ps = k.split(':'); if (ps[1] === seat) out.push({i:+ps[0], x:m.position.x, z:m.position.z, m}); } return out.sort((a, b) => a.i - b.i); }
+function showWanderer(seat, n, tile){
+  const L = wanderersOf(seat); if (!L.length) return 0;
+  const w = tile != null ? (L.find(q => q.i === tile) || L[0]) : L[((n % L.length) + L.length) % L.length];
+  cam.auto = 0; focus(w.x, w.z, Math.min(cam.g.dist, 2.6));
+  const m = w.m; if (!m.userData.hopping && !RM){ m.userData.hopping = true; const y0 = m.position.y; tween(900, k => { m.position.y = y0 + Math.abs(Math.sin(k * Math.PI * 2)) * .09 * (1 - k * .5); }, () => { m.position.y = y0; m.userData.hopping = false; }); }
+  return L.length;
+}
 function popIn(m, delay){ m.scale.setScalar(.001); const t0 = delay || 0; tween(420 + t0 * 1000, k => { const kk = Math.max(0, (k * (420 + t0 * 1000) - t0 * 1000) / 420); m.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, kk)))); }, () => m.scale.setScalar(1)); }
 function hopAway(m){ const y0 = m.position.y; tween(700, k => { m.position.y = y0 + Math.sin(k * Math.PI) * .5 + k * .3; m.scale.setScalar(Math.max(.001, 1 - k * k)); m.rotation.y += .25; }, () => meepleGroup.remove(m)); }
 function particles(x, y, z, n, color, spread, up, life, size){
@@ -3596,10 +3644,10 @@ function floatText(x, z, text, color, delay){
 }
 // a finished feature: sparkles over its tiles and a floating score
 function scoreFx(S, fx){
-  const seatC = s => s === 'A' ? col('#ff8a5c') : col('#6fb0ff');
+  const seatC = s => col(SEATFX[s] || SEATFX.A);
   let sx = 0, sz = 0; for (const i of fx.tiles){ const p = S.placed[i]; if (!p) continue; sx += p.x; sz += p.y; particles(p.x, .1, p.y, 14, fx.who.length ? seatC(fx.who[0]) : col('#fff2b0'), .8, .9, 1300, .08); }
   const n = fx.tiles.length || 1; sx /= n; sz /= n;
-  if (fx.who.length && fx.pts) floatText(sx, sz, '+' + fx.pts, fx.who.length > 1 ? '#7a4f0c' : (fx.who[0] === 'A' ? '#e0583a' : '#3a7fd5'));
+  if (fx.who.length && fx.pts) floatText(sx, sz, '+' + fx.pts, fx.who.length > 1 ? '#7a4f0c' : (SEATCOL[fx.who[0]] || SEATCOL.A));
   poke();
 }
 // ---------- per-frame
@@ -3667,7 +3715,7 @@ function screenOf(x, z){ const v = new THREE.Vector3(x, 0, z).project(camera); r
 // getters stay live (defineProperties keeps them as getters; Object.assign would copy their first values)
 return Object.defineProperties(api, Object.getOwnPropertyDescriptors({init, setBoard, setGhosts, setPreview, setMarkers, fit, focus, scoreFx, dust, floatText, view, setYaw, rebuildAll, setQuality, screenOf, resize, poke,
   get ready(){ return ready; }, get cam(){ return cam; }, get quality(){ return quality; }, get renderer(){ return renderer; }, get scene(){ return scene; }, get camera(){ return camera; },
-  info(){ return renderer ? renderer.info : null; },
+  info(){ return renderer ? renderer.info : null; }, showWanderer, wanderers(seat){ return wanderersOf(seat).map(({i, x, z}) => ({i, x, z})); },
   eggs(){ const out = []; for (const o of tiles){ if (!o) continue; for (const m of o.moving) if (m.type === 'heart' || m.type === 'dog' || m.type === 'kite' || m.type === 'bob'){ const v = new THREE.Vector3(m.u, 0, m.v); o.group.localToWorld(v); out.push({type:m.type, x:+v.x.toFixed(3), z:+v.z.toFixed(3)}); } } return out; },
   buildStats(){ return {tiles:buildStats.n, avgMs:buildStats.n ? buildStats.ms / buildStats.n : 0, lastMs:buildStats.last, paintMs}; }}));
 })();
@@ -3682,7 +3730,8 @@ const PAL = {
   leaf:['#3e7c31', '#4e8f37', '#5fa23f', '#74b24a', '#86be55'], pine:'#2f6b46', trunk:'#7a5536', water:'#5ec2d8', straw:'#e8c46a',
   flowers:['#ffffff', '#fff1a8', '#ffc0cf', '#f6a6d0', '#c9b6ff', '#ffd27a'], banner:'#f2c14e'
 };
-const SEAT = {A:'#e0583a', B:'#3a7fd5'};
+const SEAT = {A:'#e0583a', B:'#3a7fd5', C:'#e3a21f', D:'#8e5cc4', E:'#4a525e'};
+const SEATNAME = {A:'Ember-red', B:'Lake-blue', C:'Sunflower-gold', D:'Heather-purple', E:'Slate-grey'};
 // ---- small helpers
 const hx = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 const rgb = (c, a) => a == null ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -4206,10 +4255,13 @@ function installSymbols(){
 // ======================================================================================
 function avatar(seat, size){
   const col = SEAT[seat] || SEAT.A, size2 = size || 30, c = uid('a'), dark = tone(col, -.28), lite = tone(col, .82);
-  const extra = seat === 'B'
+  const extra = seat === 'B'   // each seat wears its own hat ornament: leaf and berry, feather, daisy, lavender, acorn
     ? '<path d="M40.5 21.6c3.6-5.4 8.4-7.2 12.2-6.6-2.2 3.8-6.6 6.4-12.2 6.6z" fill="#ffffff"/><path d="M41 21.4c3.2-2.6 6.4-4.2 10.4-5.4" stroke="#c9d6e6" stroke-width=".8" fill="none"/>'
+    : seat === 'C' ? '<g transform="translate(42.4 19.6)">' + [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-2.6" rx="1.3" ry="2.3" fill="#ffffff" stroke="#e9dfc8" stroke-width=".4" transform="rotate(${a})"/>`).join('') + '<circle r="1.5" fill="#f2b632"/></g>'
+    : seat === 'D' ? '<path d="M40.4 22.2c2.6-2.4 4.8-5 6.8-8" stroke="#5d8a3a" stroke-width=".9" fill="none"/><circle cx="43" cy="19.4" r="1.4" fill="#9a6fd0"/><circle cx="44.6" cy="17.5" r="1.3" fill="#ad86e0"/><circle cx="46" cy="15.6" r="1.2" fill="#c3a3ee"/><circle cx="47.1" cy="13.9" r="1" fill="#d6c0f5"/>'
+    : seat === 'E' ? '<ellipse cx="42" cy="20.8" rx="2.5" ry="3" fill="#b5804b"/><path d="M39.2 19.4c.9-2.3 4.7-2.3 5.6 0z" fill="#6b4a2e"/><path d="M42 16.8v-1.6" stroke="#6b4a2e" stroke-width=".9" stroke-linecap="round"/>'
     : '<path d="M40.4 21.8c.6-4.4 3.6-7 7.8-7.2-.4 4.2-3.4 6.8-7.8 7.2z" fill="#74b24a"/><path d="M40.6 21.6c1.8-2.2 3.8-3.8 6.2-5" stroke="#3e7c31" stroke-width=".8" fill="none"/><circle cx="39.2" cy="22.6" r="1.6" fill="#ffd27a"/>';
-  return `<svg ${NS} width="${size2}" height="${size2}" viewBox="0 0 64 64" role="img" aria-label="${seat === 'B' ? 'Lake-blue' : 'Ember-red'} wanderer">
+  return `<svg ${NS} width="${size2}" height="${size2}" viewBox="0 0 64 64" role="img" aria-label="${SEATNAME[seat] || SEATNAME.A} wanderer">
 <defs><clipPath id="${c}c"><circle cx="32" cy="32" r="28.6"/></clipPath>
 <radialGradient id="${c}g" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#fffdf4"/><stop offset=".6" stop-color="#eef6fb"/><stop offset="1" stop-color="${lite}"/></radialGradient>
 <linearGradient id="${c}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8e"/><stop offset="1" stop-color="#ddb257"/></linearGradient></defs>
@@ -4347,7 +4399,7 @@ return {sym, installSymbols, tileImage, avatar, mascot, heroTitle, panelDeco, fe
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-const {TYPES, opp, MEEPLES} = E;
+const {TYPES, opp, MEEPLES, SEATS} = E;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n, w, ws) => n + ' ' + (n === 1 ? w : (ws || w + 's'));
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -4365,8 +4417,8 @@ const myAlert = () => prefs.alerts ? alertId() : null;
 let games = LS.get('games', {}) || {};
 let G = null, S = null, stack = [], applied = 0;
 let myName = LS.get('name', '');
-const ui = {sheet:null, gate:null, toastQ:[], home:true, joining:null, invite:null, hseat:'A', joinBox:false, quietUntil:0, quietCap:0, tbase:null, recap:null,
-  pick:null, prefR:0, overSeen:null, lastActor:null, lastFx:null, sg:null, shown:{A:0, B:0}, touched:false, worldSig:'', hint:null, baseYaw:0, cardAngle:0, cardR:0, an:null};
+const ui = {sheet:null, gate:null, toastQ:[], home:true, joining:null, invite:null, hseat:'A', np:Math.max(2, Math.min(5, LS.get('np', 2) | 0 || 2)), joinBox:false, quietUntil:0, quietCap:0, tbase:null, recap:null,
+  pick:null, prefR:0, overSeen:null, lastActor:null, lastFx:null, sg:null, shown:{}, touched:false, worldSig:'', hint:null, baseYaw:0, cardAngle:0, cardR:0, an:null};
 const quiet = () => Date.now() < ui.quietUntil;
 
 // ---------- art (ART section, with plain fallbacks so the game always works) ----------
@@ -4440,7 +4492,7 @@ const SFX = (() => {
 
 // ---------- perspective ----------
 const isNet = () => !!(G && G.role !== 'local');
-const isProbe = g => !!(g && g.role === 'join' && !g.mySeat);
+const isProbe = g => !!(g && g.role === 'join' && !g.mySeat && !g.awaitSeat);
 const watching = () => !!(isNet() && G.oneSeat && G.oneSeat !== G.mySeat);
 const actorNow = () => S ? E.actor(S) : null;
 function canAct(){ const a = actorNow(); if (!a || !G) return false; if (G.role === 'local') return true; if (!G.mySeat) return false; if (G.oneSeat) return G.oneSeat === G.mySeat; return a === G.mySeat; }
@@ -4451,8 +4503,18 @@ function canUndo(){
   return S.by === G.mySeat;
 }
 const nm = w => esc(S.names[w]);
+// seats in play: A and B, or up to E. A game record (G) keeps its player count in n.
+const seats = () => E.seatsOf(S);
+const nOf = g => (g && g.n) || 2;
+const gSeats = g => P.seatsN(nOf(g));
+const many = () => !!S && seats().length > 2;
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth'];
+const perSeat = (L, f) => { const o = {}; L.forEach(s => o[s] = f(s)); return o; };
+const vsNames = g => gSeats(g).map(s => esc(g.names[s])).join(nOf(g) > 2 ? ', ' : ' vs ');
+const openSeats = g => gSeats(g).filter(s => !(g.roster || {})[s]);
+const isPlaceholder = (nmv, i) => nmv === 'Player ' + (i + 1);
 const tilesLeft = () => S.deck.length + (S.tile != null ? 1 : 0);
-const modeLabel = () => !G ? '' : G.role === 'local' ? 'one phone' : watching() ? 'watching live' : G.oneSeat ? 'one phone (both seats)' : 'two phones';
+const modeLabel = () => !G ? '' : G.role === 'local' ? 'one phone' : watching() ? 'watching live' : G.oneSeat ? (nOf(G) > 2 ? 'one phone (all seats)' : 'one phone (both seats)') : (nOf(G) > 2 ? nOf(G) + ' phones' : 'two phones');
 const myTurnPick = () => !!(S && canAct() && S.phase === 'play' && S.tile != null);
 function analysis(){ if (!ui.an || ui.an.S !== S) ui.an = {S, A:E.analyze(S)}; return ui.an.A; }
 
@@ -4492,7 +4554,7 @@ function featDesc(fx){
 function gainChips(N){
   if (!N) return '';
   return N.fx.filter(z => z.k === 'score' && !z.end).map(z => {
-    const who = z.who.length === 2 ? `+${z.pts} each` : z.who.length ? `+${z.pts} ${nm(z.who[0])}` : 'nobody’s';
+    const who = z.who.length > 1 ? `+${z.pts} each` : z.who.length ? `+${z.pts} ${nm(z.who[0])}` : 'nobody’s';
     return `<span class="chip ${z.who.length === 1 ? z.who[0] : z.who.length ? 'good' : ''}">${ic('check')} Finishes the ${featDesc(z)}: ${who}</span>`;
   }).join('');
 }
@@ -4528,20 +4590,20 @@ function commit(f){
 function suggestions(){
   if (!myTurnPick()) return [];
   if (ui.sg && ui.sg.S === S) return ui.sg.list;
-  const me = S.cur, op = opp(me), late = 1 - S.deck.length / 70, T = TYPES[S.tile], out = [];
+  const me = S.cur, late = 1 - S.deck.length / 70, T = TYPES[S.tile], out = [], rival = w => w.some(s => s !== me);
   for (const c of placementsNow().list){
     const tmp = {placed:S.placed.concat([{x:c.x, y:c.y, t:S.tile, r:c.r, m:null}])}, A = E.analyze(tmp), i = tmp.placed.length - 1;
     const touched = new Set(); T.F.forEach((f, fi) => touched.add(A.gOf(i, fi)));
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++){ const k = A.M.get(E.key(c.x + dx, c.y + dy)); if (k == null || k === i) continue; TYPES[tmp.placed[k].t].F.forEach((f, fi) => { if (f.k === 's') touched.add(A.gOf(k, fi)); }); }
     let sc = 0, fin = null;
     for (const id of touched){ const g = A.G.get(id), w = E.winners(g); if (!w.length) continue;
-      if (g.done){ const v = E.value(g, false, A); if (w.includes(me)){ sc += v; if (!fin || v > fin.v) fin = {v, k:g.k, n:g.tiles.size}; } if (w.includes(op)) sc -= v * .9; }
-      else if (g.k !== 'f'){ const grow = g.k === 'c' ? 1.5 : g.k === 'r' ? .7 : .9; if (w.includes(me)) sc += grow; if (w.includes(op)) sc -= grow * .8; }
+      if (g.done){ const v = E.value(g, false, A); if (w.includes(me)){ sc += v; if (!fin || v > fin.v) fin = {v, k:g.k, n:g.tiles.size}; } if (rival(w)) sc -= v * .9; }
+      else if (g.k !== 'f'){ const grow = g.k === 'c' ? 1.5 : g.k === 'r' ? .7 : .9; if (w.includes(me)) sc += grow; if (rival(w)) sc -= grow * .8; }
     }
     let best = {f:-1, v:0, g:null};
     if (S.left[me] > 0){
       const cost = S.left[me] <= 2 ? 2.4 : 1.3;
-      T.F.forEach((f, fi) => { const g = A.G.get(A.gOf(i, fi)); if (g.mee.A || g.mee.B) return; let v;
+      T.F.forEach((f, fi) => { const g = A.G.get(A.gOf(i, fi)); if (E.held(g)) return; let v;
         if (g.done) v = E.value(g, false, A) + 1;
         else if (g.k === 'c') v = (g.tiles.size + g.sh) * 1.5 + (g.open <= 1 ? 2 : 0) - g.open * .5 - cost - late * 3;
         else if (g.k === 'r') v = g.tiles.size * .9 + (g.open <= 1 ? 1 : 0) - cost * .8 - late * 1.5;
@@ -4552,7 +4614,7 @@ function suggestions(){
     }
     let nb = 0; for (let s = 0; s < 4; s++) if (A.M.has(E.key(c.x + E.DX[s], c.y + E.DY[s]))) nb++;
     let grow = null; for (const id of touched){ const g = A.G.get(id); if (!g.done && g.k !== 'f' && E.winners(g).includes(me) && g.tiles.size > 1){ if (!grow || g.tiles.size > grow.n) grow = {k:g.k, n:g.tiles.size}; } }
-    let close = 0; for (const id of touched){ const g = A.G.get(id); if (!g.done && (g.k === 'c' || g.k === 'r') && E.winners(g).includes(op) && !E.winners(g).includes(me)) close += g.open <= 1 ? 1 : 0; }
+    let close = 0; for (const id of touched){ const g = A.G.get(id); if (!g.done && (g.k === 'c' || g.k === 'r') && rival(E.winners(g)) && !E.winners(g).includes(me)) close += g.open <= 1 ? 1 : 0; }
     out.push({x:c.x, y:c.y, r:c.r, f:best.f, v:sc + best.v + nb * .15, fin, grow, nb, g:best.g, kind:best.f >= 0 ? T.F[best.f].k : null});
   }
   out.sort((a, b) => b.v - a.v);
@@ -4568,7 +4630,7 @@ function sugLabel(s){
   }
   if (fin) return cap(fin);
   if (s.grow) return `Grow your ${s.grow.n}-tile ${FN[s.grow.k]}`;
-  return s.nb >= 2 ? `Fill a gap (touches ${s.nb} tiles) and keep your wanderers home` : 'A safe spot that doesn’t help your rival';
+  return s.nb >= 2 ? `Fill a gap (touches ${s.nb} tiles) and keep your wanderers home` : (many() ? 'A safe spot that doesn’t help a rival' : 'A safe spot that doesn’t help your rival');
 }
 function coachHTML(){
   if (!prefs.coach || !S || ui.home) return '';
@@ -4613,20 +4675,23 @@ function topHTML(){
   return `<header class="top"><button class="iconbtn" data-act="menu" aria-label="Menu">${ic('menu')}</button>
     <h1>WINDVALE<small>${sub} · ${modeLabel()}</small></h1>${syncHTML()}<button class="iconbtn" data-act="rules" aria-label="Rules">${ic('book')}</button></header>`;
 }
-function chipsHTML(){ return `<div class="chips2">${['A', 'B'].map(chip).join('')}</div>`; }
+function chipsHTML(){ const L = seats(); return `<div class="chips2 n${L.length}">${L.map(chip).join('')}</div>`; }
 function chip(w){
   const act = S.phase === 'play' && S.cur === w;
   const pips = Array.from({length:MEEPLES}, (_, i) => `<i class="${i < S.left[w] ? '' : 'off'}"></i>`).join('');
   const me = isNet() && G.mySeat === w && !G.oneSeat;
   const won = S.phase === 'over' && S.winner && (S.winner.who === w || S.winner.draw);
   return `<button class="pchip glass ${w} ${act || won ? 'active' : ''}" data-act="player" data-w="${w}" aria-label="${nm(w)}: ${S.score[w]} points, ${S.left[w]} wanderers at home">
-    <span class="av">${avatar(w, 30)}</span><span class="pn"><b>${nm(w)}${me ? ' <small class="sub">(you)</small>' : ''}</b><span title="Wanderers at home">${pips}</span></span>
+    <span class="av">${avatar(w, 30)}</span><span class="pn"><b>${nm(w)}${me ? ' <small class="sub">(you)</small>' : ''}</b><span class="pips" data-act="wfocus" data-w="${w}" title="Wanderers: tap to see the ones out on the island">${pips}</span></span>
     <span class="sc" id="sc-${w}">${ui.shown[w]}</span>${act ? `<span class="turnpip">${canAct() ? 'YOUR TURN' : 'TO PLAY'}</span>` : won ? `<span class="turnpip">${S.winner.draw ? 'TIE' : 'WINNER'}</span>` : ''}</button>`;
 }
 function bannersHTML(){
   const bar = (txt, act, label, cls = '') => `<div class="bar2 glass ${cls}"><div>${txt}</div>${act ? `<button class="pill" data-act="${act}">${label}</button>` : ''}</div>`;
   let h = '';
-  if (isNet() && G.role === 'host' && !G.joined && S.phase !== 'over') h += bar(`Code <span class="code">${G.gid}</span> · waiting for the other player to join`, 'link', 'How');
+  if (isNet() && G.role === 'host' && S.phase !== 'over'){
+    if (nOf(G) > 2){ const open = openSeats(G), n = nOf(G); if (open.length) h += bar(`Code <span class="code">${G.gid}</span> · ${n - open.length} of ${n} players here, waiting for ${open.length} more`, 'link', 'How'); }
+    else if (!G.joined) h += bar(`Code <span class="code">${G.gid}</span> · waiting for the other player to join`, 'link', 'How');
+  }
   if (G.warn) h += bar(`<b>Out of step.</b> ${esc(G.warn)}`, 'resend', 'Resend', 'bad');
   if (isNet() && G.net.sound && !SND.started) h += bar('Sound is off', 'soundon', 'Turn on');
   return h ? `<div class="banners">${h}</div>` : '';
@@ -4662,13 +4727,14 @@ const rotBtns = () => `<button class="rot" data-act="rotL" aria-label="Turn the 
 function dockMainHTML(){
   if (S.phase === 'over'){
     const w = S.winner;
-    return `<p><b>${w.draw ? 'A tie!' : nm(w.who) + ' wins!'}</b> ${nm('A')} ${S.score.A} · ${nm('B')} ${S.score.B}</p><div class="btnrow"><button class="btn main" data-act="showover">See the scores</button><button class="btn alt" data-act="askrematch">Rematch</button></div>`;
+    return `<p><b>${w.draw ? 'A tie!' : nm(w.who) + ' wins!'}</b> ${seats().map(s => nm(s) + ' ' + S.score[s]).join(' · ')}</p><div class="btnrow"><button class="btn main" data-act="showover">See the scores</button><button class="btn alt" data-act="askrematch">Rematch</button></div>`;
   }
-  if (isNet() && !G.mySeat) return '<p>Joining…</p>';
+  if (isNet() && !G.mySeat) return G.awaitSeat ? `<p><b>Joining ${esc(G.names[G.hostSeat] || 'the host')}’s game…</b></p><p class="why">Waiting for their phone to give you a seat. It needs to be open with Internet on.</p>` : '<p>Joining…</p>';
   const hint = ui.hint ? `<p class="hint">${esc(ui.hint)}</p>` : '';
   if (!canAct()){
     const a = actorNow();
     if (watching()) return `<p><b>Watching live.</b> ${nm(G.oneSeat)}’s phone is playing both sides.</p><p class="why">Tap any tile on the island to read about it.</p>`;
+    if (isNet() && nOf(G) > 2 && a && openSeats(G).includes(a)) return `<p><b>Waiting for a ${ORD[SEATS.indexOf(a)]} player to join.</b></p><p class="why">Share the code <span class="code">${G.gid}</span>: whoever joins next takes this seat (${nm(a)}) and plays this turn.</p>`;
     return `<p><b>Waiting for ${nm(a)}</b> to place ${S.tile != null ? E.tileLabel(S.tile) : 'a tile'}.</p><p class="why">Their move appears here as it happens. Tap any tile to read about it; drag to look around.</p>`;
   }
   const p = ui.pick, who = (G.role === 'local' || G.oneSeat) ? nm(S.cur) + ', your turn.' : 'Your turn.';
@@ -4693,20 +4759,23 @@ function homeHTML(){
   const list = Object.values(games).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const snd = SND.available();
   const via = g => g.role === 'local' ? 'One phone' : (g.net.internet ? 'Online' : '') + (g.net.internet && g.net.sound ? ' + ' : '') + (g.net.sound ? 'Sound' : '') + (!g.net.internet && !g.net.sound ? 'Not linked' : '');
-  return `<div class="home"><div class="hwrap">${heroTitle()}<p class="tag2">A tile-laying duel on a floating island. Grow villages, paths and shrines, and send your wanderers to claim them.</p>
+  const np = ui.np;
+  return `<div class="home"><div class="hwrap">${heroTitle()}<p class="tag2">A tile-laying game for two to five on a floating island. Grow villages, paths and shrines, and send your wanderers to claim them.</p>
    <div class="hpanel glass"><label for="myname" style="margin-top:0">Your name</label><input type="text" id="myname" maxlength="8" value="${esc(myName)}" placeholder="Up to 8 letters" autocomplete="off">
-    <label>Who places the first tile?</label><div class="seg"><button data-act="hseat" data-s="A" class="${ui.hseat === 'A' ? 'on' : ''}">Me</button><button data-act="hseat" data-s="B" class="${ui.hseat === 'B' ? 'on' : ''}">The other player</button></div>
+    <label>Players</label><div class="seg" style="grid-template-columns:repeat(4,1fr)">${[2, 3, 4, 5].map(n => `<button data-act="nplay" data-n="${n}" class="${np === n ? 'on' : ''}" aria-label="${n} players">${n}</button>`).join('')}</div>
+    <label>Who places the first tile?</label><div class="seg"><button data-act="hseat" data-s="A" class="${ui.hseat === 'A' ? 'on' : ''}">Me</button><button data-act="hseat" data-s="B" class="${ui.hseat === 'B' ? 'on' : ''}">${np > 2 ? 'Someone else' : 'The other player'}</button></div>
     <div class="grid2"><button class="btn main" data-act="hostnet">Host online</button><button class="btn main" data-act="joinnet">Join or resume</button>
-     ${snd ? '<button class="btn sky" data-act="hostsnd">Host by sound</button><button class="btn sky" data-act="joinsnd">Join by sound</button>' : ''}</div>
+     ${snd && np === 2 ? '<button class="btn sky" data-act="hostsnd">Host by sound</button><button class="btn sky" data-act="joinsnd">Join by sound</button>' : ''}</div>
+    ${np > 2 ? `<p class="sub" style="margin:6px 0 0">${np} players: each joins online with the game code, or pass one phone around. Sound links two phones only.</p>` : ''}
     ${ui.joinBox ? `<div class="joinbox"><label for="jcode">Game code</label><div style="display:flex;gap:8px"><input type="text" id="jcode" maxlength="5" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. k3x9q"><button class="btn main" data-act="joingo" style="flex:none">Go</button></div><p class="sub" style="margin:6px 0 0">The 5-character code from the other phone. It also picks up a game you were already playing, on a new phone or computer.</p></div>` : ''}
     <div class="actions"><button class="btn gold" data-act="local">Pass and play on one phone</button></div>
     <details class="adv" ${ui.optsOpen ? 'open' : ''}><summary>Options</summary>
-     <label for="name2">Other player’s name (one phone)</label><input type="text" id="name2" maxlength="8" value="${esc(LS.get('name2', 'Player 2'))}" autocomplete="off">
+     ${np === 2 ? `<label for="name2">Other player’s name (one phone)</label><input type="text" id="name2" maxlength="8" value="${esc(LS.get('name2', 'Player 2'))}" autocomplete="off">` : ''}
      ${alertsHTML(true)}
      <div class="row"><span><b>Graphics</b><br><small class="sub">Simpler is lighter on older phones</small></span><div class="seg" style="width:170px"><button data-act="gfx" data-q="high" class="${prefs.gfx !== 'low' ? 'on' : ''}">Lush</button><button data-act="gfx" data-q="low" class="${prefs.gfx === 'low' ? 'on' : ''}">Simple</button></div></div>
     </details>
     <div class="homeinfo"><button data-act="primer">How to play</button><button data-act="rules">Rules</button></div></div>
-   ${list.length ? `<div class="hpanel glass" style="margin-top:14px"><h3 class="ff" style="margin:0 0 4px;color:var(--leaf2)">Your games</h3>${list.map(g => `<div class="grow"><div class="gi2"><b>${esc(g.names.A)} vs ${esc(g.names.B)}</b><span>${esc(g.sum || '')}</span><span class="sub">${via(g)} · code <span class="code">${g.gid}</span></span></div><button class="pill" data-act="gopen" data-g="${g.gid}">Open</button><button class="pill ghost" data-act="gdel" data-g="${g.gid}" aria-label="Delete game">✕</button></div>`).join('')}</div>` : ''}
+   ${list.length ? `<div class="hpanel glass" style="margin-top:14px"><h3 class="ff" style="margin:0 0 4px;color:var(--leaf2)">Your games</h3>${list.map(g => `<div class="grow"><div class="gi2"><b>${vsNames(g)}</b><span>${esc(g.sum || '')}</span><span class="sub">${via(g)} · code <span class="code">${g.gid}</span></span></div><button class="pill" data-act="gopen" data-g="${g.gid}">Open</button><button class="pill ghost" data-act="gdel" data-g="${g.gid}" aria-label="Delete game">✕</button></div>`).join('')}</div>` : ''}
    <p class="sub" style="color:#fff;text-shadow:0 1px 6px rgba(20,50,80,.6);margin-top:16px">Original game · plays offline once loaded</p>
   </div></div>`;
 }
@@ -4742,19 +4811,22 @@ function probeHTML(){
    <div class="actions"><button class="btn alt" data-act="joincancel">Cancel</button></div></div></div>`;
 }
 function overHTML(){
-  const w = S.winner, A = S.pts.A, B = S.pts.B, fA = S.fin ? S.fin.A : {c:0, r:0, s:0, f:0}, fB = S.fin ? S.fin.B : {c:0, r:0, s:0, f:0};
-  const row = (label, a, b, cls = '') => `<tr class="${cls}"><td>${label}</td><td class="${a > b ? 'win' : ''}" data-count="${a}">${a}</td><td class="${b > a ? 'win' : ''}" data-count="${b}">${b}</td></tr>`;
+  const w = S.winner, L = seats(), z = {c:0, r:0, s:0, f:0}, pt = s => S.pts[s], fn = s => S.fin ? S.fin[s] : z;
+  const row = (label, get, cls = '') => { const v = L.map(get), m = Math.max(...v), all = v.every(x => x === m);
+    return `<tr class="${cls}"><td>${label}</td>${v.map(x => `<td class="${x === m && !all ? 'win' : ''}" data-count="${x}">${x}</td>`).join('')}</tr>`; };
+  const tied = w.draw ? L.filter(s => (w.tied || L).includes(s)) : [];
+  const sub = L.length === 2 ? `${S.score.A} to ${S.score.B} after ${plural(S.placed.length, 'tile')}.` : L.slice().sort((a, b) => S.score[b] - S.score[a]).map(s => `${nm(s)} ${S.score[s]}`).join(' · ') + ` after ${plural(S.placed.length, 'tile')}.`;
   return `<div class="scrim center"><div class="sheet"><div class="sx"><button class="close" data-act="closeover" aria-label="Close">✕</button></div>
-   <div class="banner"><span class="bav">${w.draw ? avatar('A', 72) + avatar('B', 72) : avatar(w.who, 96)}</span><h2>${w.draw ? 'A tie!' : nm(w.who) + ' wins!'}</h2><p class="sub">${S.score.A} to ${S.score.B} after ${plural(S.placed.length, 'tile')}.</p></div>
-   <table class="score"><tr><th></th><th>${nm('A')}</th><th>${nm('B')}</th></tr>
-    ${row('Villages finished', A.c, B.c)}${row('Paths finished', A.r, B.r)}${row('Shrines finished', A.s, B.s)}
-    ${row('Unfinished villages', fA.c, fB.c)}${row('Unfinished paths', fA.r, fB.r)}${row('Unfinished shrines', fA.s, fB.s)}${row('Meadows', fA.f, fB.f)}
-    ${row('Total', S.score.A, S.score.B, 'tot')}</table>
+   <div class="banner"><span class="bav">${w.draw ? tied.map(s => avatar(s, tied.length > 2 ? 56 : 72)).join('') : avatar(w.who, 96)}</span><h2>${w.draw ? (tied.length < L.length && L.length > 2 ? 'A tie: ' + tied.map(nm).join(' and ') + '!' : 'A tie!') : nm(w.who) + ' wins!'}</h2><p class="sub">${sub}</p></div>
+   <table class="score n${L.length}"><tr><th></th>${L.map(s => `<th>${nm(s)}</th>`).join('')}</tr>
+    ${row('Villages finished', s => pt(s).c)}${row('Paths finished', s => pt(s).r)}${row('Shrines finished', s => pt(s).s)}
+    ${row('Unfinished villages', s => fn(s).c)}${row('Unfinished paths', s => fn(s).r)}${row('Unfinished shrines', s => fn(s).s)}${row('Meadows', s => fn(s).f)}
+    ${row('Total', s => S.score[s], 'tot')}</table>
    <div class="actions"><button class="btn main" data-act="rematch">Rematch</button><button class="btn alt" data-act="closeover">Look at the island</button><button class="btn alt" data-act="home">Home: all games</button></div></div></div>`;
 }
 
 // ---------- sheets ----------
-const KEEP = ['menu', 'rules', 'log', 'primer', 'link', 'tile', 'player', 'tiles', 'share', 'resume'];
+const KEEP = ['menu', 'rules', 'log', 'primer', 'link', 'tile', 'player', 'tiles', 'share', 'resume', 'names'];
 function sheetHTML(){
   const s = ui.sheet; let h = '';
   const X = '<div class="sx"><button class="close" data-act="close" aria-label="Close">✕</button></div>';
@@ -4771,15 +4843,16 @@ function sheetHTML(){
   else if (s.k === 'tiles') h = tilesSheet();
   else if (s.k === 'share') h = shareSheet();
   else if (s.k === 'resume') h = resumeSheet();
-  else if (s.k === 'undo') h = `<h2>Take back a move?</h2><p>This undoes the last move: <b>${esc(lastMoveLabel())}</b></p><p class="sub">${isNet() ? 'The other phone updates right away. ' : ''}The same tile comes back to place again.</p><div class="actions"><button class="btn main" data-act="undook">${ic('undo')} Take it back</button><button class="btn alt" data-act="close">Never mind</button></div>`;
+  else if (s.k === 'names') h = namesSheet();
+  else if (s.k === 'undo') h = `<h2>Take back a move?</h2><p>This undoes the last move: <b>${esc(lastMoveLabel())}</b></p><p class="sub">${isNet() ? (nOf(G) > 2 ? 'The other phones update right away. ' : 'The other phone updates right away. ') : ''}The same tile comes back to place again.</p><div class="actions"><button class="btn main" data-act="undook">${ic('undo')} Take it back</button><button class="btn alt" data-act="close">Never mind</button></div>`;
   else if (s.k === 'confirm') h = `<h2>${s.title}</h2><p>${s.text}</p><div class="actions"><button class="btn main" data-act="confirmok">${s.ok}</button><button class="btn alt" data-act="close">Cancel</button></div>`;
   const back = s.back ? `<button class="pill ghost" data-act="back" style="margin-bottom:8px">← Back</button>` : '';
   return `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">${s.k === 'resume' ? '' : X}${back}${h}</div></div>`;
 }
 function lastMoveLabel(){ const l = [...S.log].reverse().find(x => x.w && x.t !== 'took back a move.'); return l ? S.names[l.w] + ' ' + l.t : 'the last move'; }
 function featRow(g, A, i){
-  const holders = ['A', 'B'].filter(s => g.mee[s]).map(s => `<span class="chip ${s}">${ic('wanderer')} ${nm(s)}${g.mee[s] > 1 ? ' ×' + g.mee[s] : ''}</span>`).join(' ');
-  const w = E.winners(g), both = g.mee.A && g.mee.B, lead = !both ? '' : w.length === 1 ? `${nm(w[0])} has more, so would score it.` : 'Tied: both would score it in full.';
+  const hs = SEATS.filter(s => g.mee[s]), holders = hs.map(s => `<span class="chip ${s}">${ic('wanderer')} ${nm(s)}${g.mee[s] > 1 ? ' ×' + g.mee[s] : ''}</span>`).join(' ');
+  const w = E.winners(g), lead = hs.length < 2 ? '' : w.length === 1 ? `${nm(w[0])} has more, so would score it.` : w.length === 2 && hs.length === 2 ? 'Tied: both would score it in full.' : `Tied: ${w.map(nm).join(' and ')} would each score it in full.`;
   let t = '', d = '';
   if (g.k === 'c'){ t = `${g.done ? 'Finished village' : 'Village'} · ${plural(g.tiles.size, 'tile')}${g.sh ? ' · ' + plural(g.sh, 'banner') : ''}`;
     d = g.done ? `Closed all round: it scored ${E.value(g, false)}.` : `${plural(g.open, 'open edge')}. Worth ${E.value(g, false)} once closed, or ${E.value(g, true)} if still open at the end.`; }
@@ -4803,15 +4876,16 @@ function curSheet(){
 }
 function playerSheet(w){
   const p = S.pts[w], f = S.fin ? S.fin[w] : null, A = analysis();
-  const out = [...A.G.values()].filter(g => g.mee[w]).map(g => featRow(g, A, -1)).join('');
-  return `<div class="tinfo"><span style="width:72px;height:72px;display:block">${avatar(w, 72)}</span><div><span class="kind">${w === 'A' ? 'Places first' : 'Places second'}${isNet() && G.mySeat === w ? ' · you' : ''}</span><b class="ff">${nm(w)}</b><span class="sub">${S.score[w]} points · ${plural(S.left[w], 'wanderer')} at home</span></div></div>
+  const at = {}; S.placed.forEach((q, i) => { if (q.m && q.m.s === w){ const id = A.gOf(i, q.m.f); if (at[id] == null) at[id] = i; } });   // a tile holding one of w's wanderers, per feature
+  const out = [...A.G.values()].filter(g => g.mee[w]).map(g => `<button class="featbtn" data-act="wshow" data-w="${w}" data-i="${at[g.id] != null ? at[g.id] : ''}">${featRow(g, A, -1)}</button>`).join('');
+  return `<div class="tinfo"><span style="width:72px;height:72px;display:block">${avatar(w, 72)}</span><div><span class="kind">Places ${ORD[SEATS.indexOf(w)]}${isNet() && G.mySeat === w ? ' · you' : ''}</span><b class="ff">${nm(w)}</b><span class="sub">${S.score[w]} points · ${plural(S.left[w], 'wanderer')} at home</span></div></div>
    <table class="score"><tr><th>Points</th><th></th></tr><tr><td>Finished villages</td><td>${p.c}</td></tr><tr><td>Finished paths</td><td>${p.r}</td></tr><tr><td>Finished shrines</td><td>${p.s}</td></tr>
    ${f ? `<tr><td>End: unfinished</td><td>${f.c + f.r + f.s}</td></tr><tr><td>End: meadows</td><td>${f.f}</td></tr>` : ''}<tr class="tot"><td>Total</td><td>${S.score[w]}</td></tr></table>
-   <h3>Wanderers out on the island</h3>${out || '<p class="sub">None right now.</p>'}`;
+   <h3>Wanderers out on the island</h3>${out ? '<p class="sub" style="margin-top:-4px">Tap one to see it on the island.</p>' + out : '<p class="sub">None right now.</p>'}`;
 }
 function tilesSheet(){
   const rem = E.remaining(S);
-  return `<h2>Tiles still to come</h2><p class="sub">${plural(tilesLeft(), 'tile')} left of ${E.TOTAL}${S.disc.length ? `, ${S.disc.length} set aside because nothing fitted` : ''}. The deck is shuffled from the game code, so both phones draw the same tiles.</p>
+  return `<h2>Tiles still to come</h2><p class="sub">${plural(tilesLeft(), 'tile')} left of ${E.TOTAL}${S.disc.length ? `, ${S.disc.length} set aside because nothing fitted` : ''}. The deck is shuffled from the game code, so every phone draws the same tiles.</p>
    <div class="tgrid">${TYPES.map(T => `<div class="tt ${rem[T.id] ? '' : 'out'} ${S.tile === T.id ? 'cur' : ''}"><img src="${tileImg(T.id, 96)}" alt="" title="${esc(T.n)}"><span>${rem[T.id]} / ${T.k}</span></div>`).join('')}</div>`;
 }
 function logHTML(){
@@ -4820,30 +4894,32 @@ function logHTML(){
 function menuHTML(){
   const net = isNet();
   let link = '';
-  if (!net) link = `<p class="sub">Both players share this phone.</p><div class="actions"><button class="btn main" data-act="upgrade">Play on two phones…</button><button class="btn alt" data-act="share">Continue on another device…</button></div>`;
+  if (!net) link = `<p class="sub">${many() ? 'All players share' : 'Both players share'} this phone.</p><div class="actions"><button class="btn main" data-act="upgrade">${many() ? 'Play on separate phones…' : 'Play on two phones…'}</button><button class="btn alt" data-act="share">Continue on another device…</button></div>`;
   else {
     link = `<p class="sub">Code <span class="code">${G.gid}</span> · you are <b>${nm(G.mySeat || 'A')}</b> · ${modeLabel()}</p><div class="actions"><button class="btn alt" data-act="link">Connection, sound & alerts…</button>`;
-    if (watching()) link += `<button class="btn alt" data-act="takeover">Take over: play both sides on this phone</button>`;
-    else if (G.oneSeat) link += `<button class="btn main" data-act="twophones">Switch back to two phones</button>`;
-    else link += `<button class="btn alt" data-act="onephone">Switch to one phone<small>this phone plays both sides; the other watches</small></button>`;
+    if (watching()) link += `<button class="btn alt" data-act="takeover">Take over: play ${many() ? 'every seat' : 'both sides'} on this phone</button>`;
+    else if (G.oneSeat) link += `<button class="btn main" data-act="twophones">Switch back to ${many() ? 'separate' : 'two'} phones</button>`;
+    else link += `<button class="btn alt" data-act="onephone">Switch to one phone<small>${many() ? 'this phone plays every seat; the others watch' : 'this phone plays both sides; the other watches'}</small></button>`;
     link += '</div>';
   }
   const sw = (k, label, sub) => `<div class="row"><span>${label}${sub ? `<br><small class="sub">${sub}</small>` : ''}</span><button class="switch ${prefs[k] ? 'on' : ''}" data-act="pref" data-p="${k}" aria-label="${label}"></button></div>`;
   return `<h2>Menu</h2><h3>Phones</h3>${link}
    <h3>Help</h3>
    ${sw('coach', 'Coach tips & suggested moves')}${sw('recap', 'Between-turn recap', 'What the last move changed')}${sw('flash', 'Flash the screen when it’s my turn', 'Two-phone games')}
-   ${sw('gate', '“Pass the phone” screen', 'One phone')}${sw('flip', 'Turn the island for each player', 'One phone, sitting across a table')}${sw('sfx', 'Sound effects')}
+   ${sw('gate', '“Pass the phone” screen', 'One phone')}${many() ? '' : sw('flip', 'Turn the island for each player', 'One phone, sitting across a table')}${sw('sfx', 'Sound effects')}
    <div class="row"><span>Graphics</span><div class="seg" style="width:170px"><button data-act="gfx" data-q="high" class="${prefs.gfx !== 'low' ? 'on' : ''}">Lush</button><button data-act="gfx" data-q="low" class="${prefs.gfx === 'low' ? 'on' : ''}">Simple</button></div></div>
    <div class="row"><span>Reset one-time rule tips</span><button class="pill ghost" data-act="resettips">Reset</button></div>
-   ${net ? '' : `<h3>Players</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input type="text" id="rnA" maxlength="8" value="${nm('A')}" aria-label="First player name"><input type="text" id="rnB" maxlength="8" value="${nm('B')}" aria-label="Second player name"></div><div class="actions"><button class="btn alt" data-act="rename">Save names</button></div>`}
+   ${net ? '' : `<h3>Players</h3>${namesGrid()}<div class="actions"><button class="btn alt" data-act="rename">Save names</button></div>`}
    <div class="actions"><button class="btn alt" data-act="rules">Rules & icon guide</button><button class="btn alt" data-act="primer">Quick tutorial</button><button class="btn alt" data-act="log">What happened</button><button class="btn alt" data-act="tiles">Tiles still to come</button>
    <button class="btn alt" data-act="home">Home: all games</button><button class="btn alt" data-act="askrematch">New game, same players</button></div>`;
 }
+function namesGrid(){ return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${seats().map(s => `<input type="text" id="rn${s}" maxlength="8" value="${nm(s)}" aria-label="${cap(ORD[SEATS.indexOf(s)])} player name">`).join('')}</div>`; }
+function namesSheet(){ return `<h2>Who’s playing?</h2><p class="sub">${seats().length} players, in turn order. Pass the phone round; it asks for each player in turn.</p>${namesGrid()}<div class="actions"><button class="btn main" data-act="rename">Let’s play</button></div>`; }
 function linkSheet(){
-  if (!isNet()) return `<h2>One phone</h2><p>This game is pass-and-play on this phone.</p><ul class="lines"><li><b>Play on two phones:</b> this phone hosts and the other joins with a code, catching up on every move so far.</li><li><b>Continue on another device:</b> hand the whole game to another phone or computer and carry on there.</li></ul><div class="actions"><button class="btn main" data-act="upgrade">Play on two phones…</button><button class="btn alt" data-act="share">Continue on another device…</button></div>`;
-  const snd = SND.available();
+  if (!isNet()) return `<h2>One phone</h2><p>This game is pass-and-play on this phone.</p><ul class="lines"><li><b>${many() ? 'Play on separate phones' : 'Play on two phones'}:</b> this phone hosts and ${many() ? 'the others join' : 'the other joins'} with a code, catching up on every move so far.</li><li><b>Continue on another device:</b> hand the whole game to another phone or computer and carry on there.</li></ul><div class="actions"><button class="btn main" data-act="upgrade">${many() ? 'Play on separate phones…' : 'Play on two phones…'}</button><button class="btn alt" data-act="share">Continue on another device…</button></div>`;
+  const snd = SND.available() && nOf(G) === 2;
   return `<h2>Connection</h2><p class="sub">Game code <span class="code" style="font-size:20px">${G.gid}</span> · you are <b>${nm(G.mySeat || G.hostSeat || 'A')}</b></p>
-   <div class="shash"><span><b style="font:inherit;color:inherit;letter-spacing:0">Game check</b><br><small class="sub">Move <span id="smove">${G.moves.length}</span>. Both phones should show the same code.</small></span><b id="shash">${P.stateHash(S)}</b></div>
+   <div class="shash"><span><b style="font:inherit;color:inherit;letter-spacing:0">Game check</b><br><small class="sub">Move <span id="smove">${G.moves.length}</span>. ${nOf(G) > 2 ? 'Every phone' : 'Both phones'} should show the same code.</small></span><b id="shash">${P.stateHash(S)}</b></div>
    <div class="row"><span><b>Internet</b><br><small class="sub" id="netst">${netLine()}</small></span><button class="switch ${G.net.internet ? 'on' : ''}" data-act="tnet" aria-label="Internet"></button></div>
    ${alertsHTML()}
    ${snd ? `<div class="row"><span><b>Sound</b><br><small class="sub">Chirps from speaker to microphone. Keep phones within a metre or so.</small></span><button class="switch ${G.net.sound ? 'on' : ''}" data-act="tsnd" aria-label="Sound"></button></div>
@@ -4859,8 +4935,10 @@ function linkSheet(){
    <p class="sub">The relay keeps moves for about 12 hours. After a longer break, tap Resend everything on either phone. To pick this game up on another device, enter the code under <b>Join or resume</b>.</p>`;
 }
 function alertsHTML(home){
-  const on = prefs.alerts, oth = !home && G && G.mySeat && G.role !== 'local' ? (G.alertIds || {})[opp(G.mySeat)] : undefined;
-  const othLine = home || !G || G.role === 'local' || !G.mySeat ? '' : oth ? ` · ${esc(G.names[opp(G.mySeat)])}’s alerts are on` : '';
+  const on = prefs.alerts, inGame = !home && G && G.mySeat && G.role !== 'local';
+  let othLine = '';
+  if (inGame && nOf(G) > 2){ const others = gSeats(G).filter(s => s !== G.mySeat), k = others.filter(s => (G.alertIds || {})[s]).length; if (k) othLine = ` · ${k} of ${others.length} other players have alerts on`; }
+  else if (inGame){ const oth = (G.alertIds || {})[opp(G.mySeat)]; if (oth) othLine = ` · ${esc(G.names[opp(G.mySeat)])}’s alerts are on`; }
   return `<div class="row"><span><b>Turn alerts</b><br><small class="sub">A push from the ntfy app when it’s your turn${othLine}. Applies to every game on this phone.</small></span><button class="switch ${on ? 'on' : ''}" data-act="talert" aria-label="Turn alerts"></button></div>
    ${on ? `<div class="alertbox"><p class="sub" style="margin:0">In the free <b>ntfy</b> app, subscribe to <span class="code sel-ok" style="font-size:14px;user-select:all;white-space:nowrap">${ALERT.topic(alertId())}</span> (server ntfy.sh). The other phone sends the alert when it passes the turn to you, so it needs Internet on.</p>
    <div class="actions" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px"><button class="btn alt" data-act="acopy">Copy</button><a class="btn alt" href="${ALERT.BASE}/${ALERT.topic(alertId())}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Open</a><button class="btn alt" data-act="atest">Test</button></div></div>` : ''}`;
@@ -4873,9 +4951,9 @@ function listenSheet(){
    <div class="actions"><button class="btn alt" data-act="joinsndcancel">Cancel</button></div>`;
 }
 function upgradeSheet(){
-  const snd = SND.available(), seatSel = ui.upSeat || 'A', via = ui.upVia || 'internet';
-  return `<h2>Play on two phones</h2><p class="sub">This phone becomes the host. The other phone joins and catches up on every move so far.</p>
-   <h3>Who is holding this phone?</h3><div class="seg"><button data-act="upseat" data-s="A" class="${seatSel === 'A' ? 'on' : ''}">${nm('A')}</button><button data-act="upseat" data-s="B" class="${seatSel === 'B' ? 'on' : ''}">${nm('B')}</button></div>
+  const snd = SND.available() && !many(), seatSel = ui.upSeat || 'A', via = snd ? (ui.upVia || 'internet') : 'internet', L = seats();
+  return `<h2>${many() ? 'Play on separate phones' : 'Play on two phones'}</h2><p class="sub">This phone becomes the host. ${many() ? 'The other phones join with the code, each picks their name' : 'The other phone joins'} and catches up on every move so far.</p>
+   <h3>Who is holding this phone?</h3><div class="seg" style="grid-template-columns:repeat(${Math.min(L.length, 3)},1fr)">${L.map(s => `<button data-act="upseat" data-s="${s}" class="${seatSel === s ? 'on' : ''}">${nm(s)}</button>`).join('')}</div>
    <h3>Connect by</h3><div class="seg" style="grid-template-columns:repeat(${snd ? 3 : 1},1fr)"><button data-act="upvia" data-v="internet" class="${via === 'internet' ? 'on' : ''}">Internet</button>${snd ? `<button data-act="upvia" data-v="sound" class="${via === 'sound' ? 'on' : ''}">Sound</button><button data-act="upvia" data-v="both" class="${via === 'both' ? 'on' : ''}">Both</button>` : ''}</div>
    <div class="actions"><button class="btn main" data-act="upgo">Start hosting</button></div>`;
 }
@@ -4886,14 +4964,15 @@ function shareSheet(){
    <div class="actions"><button class="btn main" data-act="close">Done</button></div>`;
 }
 function resumeSheet(){
-  const r = ui.resume || {};
-  return `<h2>Found game ${G.gid}</h2><p>${esc(r.names.A)} vs ${esc(r.names.B)} · ${plural(r.n, 'move')} so far.</p><h3>Which player are you?</h3>
-   <div class="actions" style="grid-template-columns:1fr 1fr">${['A', 'B'].map(s => `<button class="btn ${s === 'A' ? 'main' : 'sky'}" data-act="resumeas" data-s="${s}">${esc(r.names[s])}<small>${s === 'A' ? 'places first' : 'places second'}</small></button>`).join('')}</div>
+  const r = ui.resume || {}, L = P.seatsN(r.np || 2), open = r.open || [], inn = L.filter(s => !open.includes(s));
+  return `<h2>Found game ${G.gid}</h2><p>${L.map(s => esc(r.names[s])).join(L.length > 2 ? ', ' : ' vs ')} · ${plural(r.n, 'move')} so far.</p><h3>Which player are you?</h3>
+   <div class="actions" style="grid-template-columns:1fr 1fr">${inn.map((s, i) => `<button class="btn ${i ? 'sky' : 'main'}" data-act="resumeas" data-s="${s}">${esc(r.names[s])}<small>places ${ORD[SEATS.indexOf(s)]}</small></button>`).join('')}</div>
+   ${open.length && r.N ? `<div class="actions"><button class="btn gold" data-act="joinnew">I’m new: join as ${esc(P.cleanName(myName) || 'Guest')}<small>${plural(open.length, 'seat')} still open</small></button></div>` : ''}
    <p class="sub">This phone takes over that seat. If the other device is still open in the same seat, use only one of them.</p><div class="actions"><button class="btn alt" data-act="joincancel">Cancel</button></div>`;
 }
 function rulesHTML(){
   const g = (a, b) => `<span class="gico">${a}</span><span>${b}</span>`;
-  return `<h2>How to play</h2><p class="sub">Two neighbours grow a floating island together, one tile at a time. Whoever has the most points when the last tile is down wins.</p>
+  return `<h2>How to play</h2><p class="sub">Two to five neighbours grow a floating island together, one tile at a time. Whoever has the most points when the last tile is down wins.</p>
   <details open><summary>Your turn</summary><ol class="lines">
    <li><b>Place your tile.</b> It must touch the island along at least one edge, and every touching edge must match: village to village, path to path, meadow to meadow. Glowing squares show where it fits; tap a square again (or use the arrows) to turn it.</li>
    <li><b>Send a wanderer (optional).</b> Put one of your 7 wanderers on a village, path, shrine or meadow of the tile you just placed, but only if nobody has a wanderer anywhere on that connected feature already.</li>
@@ -4903,11 +4982,11 @@ function rulesHTML(){
    <tr><td>${featIcon('c', 22)} Village</td><td>its walls close all round</td><td>2 a tile, +2 a banner</td></tr>
    <tr><td>${featIcon('r', 22)} Path</td><td>both ends stop (at a village, shrine, crossing or each other)</td><td>1 a tile</td></tr>
    <tr><td>${featIcon('s', 22)} Shrine</td><td>all 8 tiles around it are placed</td><td>9</td></tr></table></details>
-  <details><summary>Sharing and stealing</summary><p>Features join up as the island grows. When one is scored, whoever has <b>more</b> wanderers on it takes all the points; a tie pays both players in full. You can’t put a wanderer on a feature someone already holds, but you can claim a separate piece and join it up later.</p></details>
+  <details><summary>Sharing and stealing</summary><p>Features join up as the island grows. When one is scored, whoever has <b>more</b> wanderers on it takes all the points; a tie pays everyone tied in full. You can’t put a wanderer on a feature someone already holds, but you can claim a separate piece and join it up later.</p></details>
   <details><summary>End of the game</summary><p>When the last tile is placed, everything unfinished still scores for whoever holds it:</p><ul class="lines">
    <li>Unfinished village: 1 a tile, +1 a banner.</li><li>Unfinished path: 1 a tile.</li><li>Unfinished shrine: 1, +1 for each tile around it.</li>
    <li>${featIcon('f', 22)} <b>Meadows:</b> 3 for every finished village the meadow touches. Meadow wanderers stay out all game.</li></ul></details>
-  <details><summary>The tiles</summary><p>${E.TOTAL} tiles in all, starting with ${E.tileLabel(E.START)} in the middle. Both phones shuffle them the same way from the game code. Tap the tile count to see what is still to come.</p></details>
+  <details><summary>The tiles</summary><p>${E.TOTAL} tiles in all, starting with ${E.tileLabel(E.START)} in the middle. Every phone shuffles them the same way from the game code. Tap the tile count to see what is still to come.</p></details>
   <details><summary>Icon guide</summary><div class="glossary">
    ${g(featIcon('c', 28), 'Village')}${g(featIcon('r', 28), 'Path')}${g(featIcon('s', 28), 'Shrine')}${g(featIcon('f', 28), 'Meadow')}
    ${g(ic('wanderer'), 'Wanderer (7 each; the pips under a name are the ones at home)')}${g(ic('banner'), 'Banner: +2 for its village (+1 at the end)')}
@@ -4916,12 +4995,12 @@ function rulesHTML(){
    <p class="sub">Drag to move around the island and pinch (or scroll) to zoom. Twist two fingers to turn it, or slide two fingers up or down to tilt it. With a mouse, right-drag turns. Tap any tile to read about it.</p></details>`;
 }
 const PRIMER = [
-  ['An island to share', 'Two neighbours take turns laying tiles to grow an island in the sky. Score the most points by the time the last tile is down.'],
+  ['An island to share', 'Two to five neighbours take turns laying tiles to grow an island in the sky. Score the most points by the time the last tile is down.'],
   ['Lay your tile', 'Each turn brings one tile. Place it against the island so every edge matches: village to village, path to path, meadow to meadow. Glowing squares show where it fits; tap again to turn it.'],
   ['Send a wanderer', 'Then you may send one of your 7 wanderers onto that tile: into the village, along the path, to the shrine or out into the meadow, if nobody holds that feature yet.'],
   ['Finish things to score', 'A village closed all round scores 2 a tile (+2 a banner). A path with both ends closed scores 1 a tile. A shrine with all 8 neighbours scores 9. The wanderer then comes home.'],
   ['Meadows pay at the end', 'Wanderers in meadows stay put all game. At the end each meadow pays 3 for every finished village it touches, and unfinished features still pay a little.'],
-  ['Most wanderers wins it', 'Features join as the island grows; whoever has more wanderers on one takes its points, and a tie pays both. The coach suggests moves, and you can tap any tile to read about it.']];
+  ['Most wanderers wins it', 'Features join as the island grows; whoever has more wanderers on one takes its points, and a tie pays everyone tied. The coach suggests moves, and you can tap any tile to read about it.']];
 function primerHTML(n){
   const [t, p] = PRIMER[n];
   const im = (k, r) => `<img src="${tileImg(k, 96)}" alt="" style="width:64px;height:64px;border-radius:10px;box-shadow:0 3px 8px rgba(40,60,30,.3);transform:rotate(${(r || 0) * 90}deg)">`;
@@ -4940,7 +5019,7 @@ const TIPS = {
   discard:['Tile set aside', 'When a tile fits nowhere on the island it is set aside, and the next one is drawn.'],
   none:['No wanderers at home', 'All seven are out. Finish something they stand on to bring them home.'],
   low:['Nearly done', 'Only a few tiles are left. At the end unfinished features score less, and meadows pay 3 for each finished village they touch.'],
-  share:['Waiting for the other phone', 'Tell the other player your game code. They choose Join or resume on their phone and type it in.'],
+  share:['Waiting for the other phones', 'Tell the other players your game code. They choose Join or resume on their phone and type it in.'],
 };
 function tip(k){ if (!prefs.coach || prefs.seen[k] || !TIPS[k] || quiet()) return; prefs.seen[k] = 1; savePrefs(); const it = {t:TIPS[k][0], p:TIPS[k][1], tip:true}; ui.toastQ.push(it); renderLayer(); }   // shown (and timed) once nothing covers it
 
@@ -4950,7 +5029,7 @@ function computeRecap(B, N){
   if (!B || B.id !== N.id || N.v <= B.v) return null;
   const head = N.log.filter(l => l.v > B.v && !l.end).slice(-3);
   if (N.phase === 'over') return {head, players:[], v:N.v};
-  const players = ['A', 'B'].map(w => {
+  const players = E.seatsOf(N).map(w => {
     const chips = [], ds = N.score[w] - B.score[w], dl = N.left[w] - B.left[w];
     if (ds) chips.push(`<span class="rc gold">${ic('star')} +${plural(ds, 'point')}</span>`);
     if (dl > 0) chips.push(`<span class="rc good">${ic('wanderer')} ${plural(dl, 'wanderer')} home</span>`);
@@ -4968,11 +5047,11 @@ function recapHTML(r, inGate){
 }
 
 // ---------- animation ----------
-let scoreAnim = {A:0, B:0};
+let scoreAnim = {};
 function countScores(delay){
-  for (const w of ['A', 'B']){
-    const to = S.score[w], from = ui.shown[w]; if (to === from) continue;
-    ui.shown[w] = to; const token = ++scoreAnim[w];
+  for (const w of seats()){
+    const to = S.score[w], from = ui.shown[w] || 0; if (to === from) continue;
+    ui.shown[w] = to; const token = scoreAnim[w] = (scoreAnim[w] || 0) + 1;
     if (RM || quiet()){ const el = $('#sc-' + w); if (el) el.textContent = to; continue; }
     const t0 = performance.now() + (delay == null ? 700 : delay);
     const step = t => { if (scoreAnim[w] !== token) return; const el = document.getElementById('sc-' + w); const p = Math.min(1, Math.max(0, (t - t0) / 900));
@@ -5081,7 +5160,7 @@ function runFx(prev, local){
     if (f.k === 'over'){
       ui.overSeen = 'wait';
       const d = RM ? 0 : 1100 + endN * gap;
-      setTimeout(() => { if (!S || S.phase !== 'over') return; const w = S.winner; splash(w.draw ? 'A tie!' : S.names[w.who], w.draw ? `${S.score.A} all` : 'wins the island', w.draw ? null : w.who); confetti(); SFX.win(); }, d);
+      setTimeout(() => { if (!S || S.phase !== 'over') return; const w = S.winner; splash(w.draw ? 'A tie!' : S.names[w.who], w.draw ? `${Math.max(...seats().map(s => S.score[s]))} all` : 'wins the island', w.draw ? null : w.who); confetti(); SFX.win(); }, d);
       setTimeout(() => { if (!S || S.phase !== 'over' || ui.overSeen !== 'wait') return; ui.overSeen = null; renderLayer(); setTimeout(countUp, 60); }, d + 1500);
     }
   }
@@ -5107,21 +5186,21 @@ function setState(N, local){
   if (ui.sheet && !KEEP.includes(ui.sheet.k)) ui.sheet = null;
   render();
   syncWorld({animate:sameGame && !q, local});
-  if (local && G.role === 'local' && prefs.flip && na && na !== pa && W.ready){ W.setYaw(W.cam.g.yaw + Math.PI); fitView(); animateCard(); }   // half a turn from wherever the view is now, so a twisted view stays twisted
+  if (local && G.role === 'local' && prefs.flip && !many() && na && na !== pa && W.ready){ W.setYaw(W.cam.g.yaw + Math.PI); fitView(); animateCard(); }   // half a turn from wherever the view is now, so a twisted view stays twisted
   runFx(Pv, local);
 }
 // ---------- store ----------
 function summarize(g, s){
   if (isProbe(g)){ g.sum = 'Looking for the game'; return; }
   try { if (!s){ const st = P.replay(g); s = st[st.length - 1]; } } catch (e){ return; }
-  const n = g.names, a = E.actor(s);
-  g.sum = s.phase === 'over' ? (s.winner.draw ? `Finished: a tie at ${s.score.A}` : `Finished: ${n[s.winner.who]} won ${s.score[s.winner.who]}–${s.score[opp(s.winner.who)]}`)
-    : `${n[a]} to play · ${s.score.A}–${s.score.B} · ${s.deck.length + (s.tile != null ? 1 : 0)} tiles left`;
+  const n = g.names, a = E.actor(s), L = E.seatsOf(s), top = Math.max(...L.map(x => s.score[x]));
+  g.sum = s.phase === 'over' ? (s.winner.draw ? `Finished: a tie at ${top}` : L.length === 2 ? `Finished: ${n[s.winner.who]} won ${s.score[s.winner.who]}–${s.score[opp(s.winner.who)]}` : `Finished: ${n[s.winner.who]} won with ${top}`)
+    : `${n[a]} to play · ${L.map(x => s.score[x]).join('–')} · ${s.deck.length + (s.tile != null ? 1 : 0)} tiles left`;
 }
 function saveStore(){ if (G && S){ G.updated = Date.now(); summarize(G, S); } LS.set('games', games); LS.set('cur', G && !ui.home ? G.gid : null); }
 function decorate(N){ N.names = Object.assign({}, G.names); return N; }
-function makeGame(o){ const gid = o.gid || P.newGid();
-  return Object.assign({created:Date.now(), updated:Date.now(), names:{A:'Player 1', B:'Player 2'}, moves:[], role:'local', hostSeat:null, mySeat:null, oneSeat:null, xAt:0, hadX:false,
+function makeGame(o){ const gid = o.gid || P.newGid(), n = o.n || 2, names = {}; P.seatsN(n).forEach((s, i) => names[s] = 'Player ' + (i + 1));
+  return Object.assign({created:Date.now(), updated:Date.now(), n, names, moves:[], role:'local', hostSeat:null, mySeat:null, oneSeat:null, xAt:0, hadX:false,
     net:{internet:false, sound:false}, joined:false, sentJnet:false, sentJsnd:false, exp:{}, buf:{}, warn:null, sndLast:[]}, o, {gid}); }
 function safeReplay(g){
   let st = [P.fresh(g)];
@@ -5132,10 +5211,10 @@ function openGame(gid, opts = {}){
   G = games[gid]; if (!G) return;
   stack = safeReplay(G); S = decorate(stack[stack.length - 1]); applied = G.moves.length;
   Object.assign(ui, {home:false, overSeen:S.phase === 'over' ? S.v : null, lastFx:S.v, gate:null, recap:null, sheet:null, pick:null, hint:null, lastActor:E.actor(S), tbase:S, sg:null, worldSig:'', resume:null});
-  ui.shown = {A:S.score.A, B:S.score.B};
+  ui.shown = perSeat(seats(), s => S.score[s]);
   if (G.net.internet){ ui.quietUntil = Date.now() + 4000; ui.quietCap = Date.now() + 6000; NET.connect(G.gid); } else NET.disconnect();
   saveStore();
-  if (W.ready){ W.cam.auto = 0; W.setBoard(S, {}); ui.baseYaw = 0; W.setYaw(G.role === 'local' && prefs.flip && E.actor(S) === 'B' ? Math.PI : 0, true); }
+  if (W.ready){ W.cam.auto = 0; W.setBoard(S, {}); ui.baseYaw = 0; W.setYaw(G.role === 'local' && prefs.flip && !many() && E.actor(S) === 'B' ? Math.PI : 0, true); }
   render(); pickWorld(); fitView(true);
   if (isNet() && G.mySeat){ const lines = []; const al = alertLine(); if (al) lines.push(al);
     if (G.net.internet){ lines.push(P.msgR(G)); if (G.moves.length) lines.push(P.msgS(G)); NET.publish(G.gid, lines); } else if (al) sendAll(lines); }
@@ -5160,18 +5239,18 @@ function act(a){
   setState(N, true);
   if (isNet()){ sendMove(G.moves.length - 1); if (code !== 'u') turnAlert(before, N); }
 }
-function alertUrl(seat){ const q = new URLSearchParams({g:G.gid, s:seat, h:G.hostSeat || 'A', a:G.names.A, b:G.names.B}); return location.origin + location.pathname + '?' + q.toString(); }
+function alertUrl(seat){ const q = new URLSearchParams({g:G.gid, s:seat, h:G.hostSeat || 'A', a:G.names.A, b:G.names.B}); if (nOf(G) > 2){ q.set('n', nOf(G)); gSeats(G).slice(2).forEach(x => q.set(x.toLowerCase(), G.names[x])); } return location.origin + location.pathname + '?' + q.toString(); }
 function turnAlert(before, N){
   if (!G.net.internet || G.oneSeat || !G.mySeat) return;
-  const other = opp(G.mySeat), id = (G.alertIds || {})[other]; if (!id) return;
-  const over = N.phase === 'over', next = E.actor(N), prevA = E.actor(before);
-  if (!over && (next !== other || prevA === other)) return;
+  const over = N.phase === 'over', next = E.actor(N), prevA = E.actor(before), ids = G.alertIds || {}, L = E.seatsOf(N);
+  const to = over ? L.filter(s => s !== G.mySeat) : (next && next !== G.mySeat && next !== prevA ? [next] : []);   // the next player, or everyone at the end
+  if (!to.some(s => ids[s])) return;
   const what = N.log.filter(l => l.v > before.v && !l.end).map(l => (l.w ? N.names[l.w] + ' ' : '') + l.t).slice(-3).join(' ').slice(0, 200) || (N.names[G.mySeat] + ' moved.');
-  ALERT.push(id, over ? 'Windvale: game over' : 'Windvale: your turn', `${what} Score ${N.score.A}–${N.score.B} · check ${P.stateHash(N)}`, alertUrl(other));
+  for (const s of to) if (ids[s]) ALERT.push(ids[s], over ? 'Windvale: game over' : 'Windvale: your turn', `${what} Score ${L.map(x => N.score[x]).join('–')} · check ${P.stateHash(N)}`, alertUrl(s));
 }
 function sendMove(i){
   const m = P.msgM(G, i, P.check(S)), al = alertLine();
-  if (G.net.internet){ const lines = [m]; if (al) lines.unshift(al); if (G.role === 'join' && !G.sentJnet && G.hostSeat){ lines.unshift(P.msgJ(G)); G.sentJnet = true; } lines.push(P.msgS(G)); NET.publish(G.gid, lines); }
+  if (G.net.internet){ const lines = [m]; if (al) lines.unshift(al); if (G.role === 'join' && nOf(G) === 2 && !G.sentJnet && G.hostSeat){ lines.unshift(P.msgJ(G)); G.sentJnet = true; } lines.push(P.msgS(G)); NET.publish(G.gid, lines); }
   if (G.net.sound && SND.started){ const lines = [m]; if (al) lines.unshift(al); if (G.role === 'join' && !G.sentJsnd){ lines.unshift(P.msgJ(G)); G.sentJsnd = true; } chirp(lines); }
   saveStore();
 }
@@ -5182,7 +5261,8 @@ function chirp(lines){
   out.forEach(p => SND.send(p)); G.sndLast = (G.sndLast || []).concat(out).slice(-3); saveStore();
 }
 function checksOf(g){ let st = [P.fresh(g)]; return g.moves.map(c => { st = P.step(st, c); return P.check(st[st.length - 1]); }); }
-const hello = () => G.role === 'join' ? (G.hostSeat ? P.msgJ(G) : null) : P.msgN(G);
+const hello = () => G.role === 'join' ? (nOf(G) > 2 ? (G.nonce && G.hostSeat ? P.msgH(G) : null) : (G.hostSeat ? P.msgJ(G) : null)) : P.msgN(G);
+const rosterLines = g => g.role === 'host' && nOf(g) > 2 ? Object.keys(g.roster || {}).filter(s => s !== g.hostSeat && g.roster[s].nonce).map(s => P.msgK(g, s, g.roster[s].nonce, g.names[s])) : [];
 function alertLine(g, force){
   g = g || G; if (!g || !g.mySeat || g.role === 'local') return null;
   const want = myAlert() || '-'; if (!force && g.sentA === want) return null;
@@ -5191,7 +5271,7 @@ function alertLine(g, force){
 }
 function fullSync(from = 0){
   const h = hello(); if (!h) return [];
-  const ch = checksOf(G), lines = [h]; for (let i = from; i < G.moves.length; i++) lines.push(P.msgM(G, i, ch[i]));
+  const ch = checksOf(G), lines = [h].concat(rosterLines(G)); for (let i = from; i < G.moves.length; i++) lines.push(P.msgM(G, i, ch[i]));
   if (G.oneSeat) lines.push(P.msgX(G, G.oneSeat)); else if (G.hadX) lines.push(P.msgY(G, G.mySeat));
   if (G.mySeat && (prefs.alerts || G.sentA)) lines.push(alertLine(G, true));
   return lines;
@@ -5229,8 +5309,18 @@ function scheduleProbe(g){
 }
 function probeMsg(g, m){
   const pr = g.probe || (g.probe = {t0:Date.now()});
+  const nn = (m.type === 'N' || m.type === 'S') ? m.n : 0;
+  if (nn && nn !== nOf(g)){   // learnt the player count: replay what we have as that game, not as a two-player one
+    g.n = nn; const names = {}; gSeats(g).forEach((s, i) => names[s] = g.names[s] || 'Player ' + (i + 1)); g.names = names; g.warn = null; g.exp = {};
+    if (g === G){ stack = safeReplay(G); applied = G.moves.length; const N = decorate(stack[stack.length - 1]); ui.shown = perSeat(E.seatsOf(N), s => N.score[s]); setState(N, false); }
+  }
+  if (m.type === 'S' && m.n > 2 && m.n === nOf(g)){   // show the real names while we look the game up
+    gSeats(g).forEach(s => { if (m.names[s]) g.names[s] = m.names[s]; });
+    if (g === G && S){ S.names = Object.assign({}, g.names); render(); }
+  }
   if (m.type === 'N') pr.N = m;
   else if (m.type === 'J') pr.J = m;
+  else if (m.type === 'K'){ if (m.seat) (pr.K = pr.K || {})[m.seat] = m; }
   else if (m.type === 'S'){ if (!pr.S || m.moves.length >= pr.S.moves.length) pr.S = m; }
   else if (m.type === 'A'){ g.alertIds = g.alertIds || {}; g.alertIds[m.seat] = m.id; }
   pr.last = Date.now();
@@ -5243,6 +5333,20 @@ function decideProbe(g){
   if (pr.S && pr.S.hostSeat === 'L'){
     Object.assign(g, {role:'local', hostSeat:null, mySeat:null, names:pr.S.names, moves:longest(pr.S.moves, g.moves), net:{internet:false, sound:false}, buf:{}, exp:{}});
     delete g.probe; NET.disconnect(); if (cur){ openGame(g.gid); toastNow('Game continued here', `The whole game is on this device now (move ${g.moves.length}). Pass and play from here.`); } return;
+  }
+  const np = pr.N ? pr.N.n : pr.S ? pr.S.n : 2;
+  if (np > 2 && (pr.N || pr.S)){   // 3-5 players: a new player takes the next open seat; someone already in the game picks their name
+    const L = P.seatsN(np), hs = pr.N ? pr.N.hostSeat : pr.S.hostSeat, names = {};
+    L.forEach((s, i) => names[s] = (pr.S && pr.S.names[s]) || 'Player ' + (i + 1));
+    if (pr.N) names[hs] = pr.N.name;
+    const roster = {[hs]:{nonce:'---'}}; for (const s in (pr.K || {})){ roster[s] = {nonce:pr.K[s].nonce}; names[s] = pr.K[s].name; }
+    if (hs !== 'L') L.forEach((s, i) => { if (!roster[s] && pr.S && !isPlaceholder(pr.S.names[s], i)) roster[s] = {nonce:'---'}; });
+    const moves = longest(pr.S ? pr.S.moves : [], g.moves), open = hs === 'L' ? [] : L.filter(s => !roster[s]);
+    if (pr.N && open.length && !moves.length){ joinAsNew(g, pr.N, names, roster); delete g.probe; if (cur){ openGame(g.gid); } return; }
+    if (!cur) return;
+    ui.resume = {hs, names, moves, n:moves.length, np, open, N:pr.N || null, roster};
+    if (!ui.sheet || ui.sheet.k !== 'resume') openSheet({k:'resume'}); else renderLayer();
+    return;
   }
   if (pr.N && !pr.J){   // a fresh invite (or a one-phone game turned into a two-phone one): join as the guest
     applyN(g, pr.N); if (pr.S) g.moves = longest(pr.S.moves, g.moves); delete g.probe;
@@ -5261,9 +5365,21 @@ function decideProbe(g){
 }
 function resumeAs(seat){
   const g = G, r = ui.resume; if (!g || !r) return;
-  Object.assign(g, {hostSeat:r.hs, mySeat:seat, role:seat === r.hs ? 'host' : 'join', names:r.names, moves:r.moves.slice(), joined:true, sentJnet:true, buf:{}, exp:{}, warn:null});
+  Object.assign(g, {hostSeat:r.hs, mySeat:seat, role:seat === r.hs ? 'host' : 'join', n:r.np || 2, names:r.names, moves:r.moves.slice(), joined:true, sentJnet:true, buf:{}, exp:{}, warn:null});
+  if ((r.np || 2) > 2) g.roster = Object.assign({}, r.roster || {}, {[seat]:{nonce:'---'}});
   g.net.internet = true; delete g.probe; ui.resume = null; ui.sheet = null;
   openGame(g.gid); toastNow('Resumed', `You’re ${esc(g.names[seat])}, at move ${g.moves.length}.`);
+}
+// 3-5 players: ask the host's phone for a seat (it answers with K)
+function joinAsNew(g, N, names, roster){
+  Object.assign(g, {role:'join', n:N.n, hostSeat:N.hostSeat, mySeat:null, awaitSeat:true, warn:null, exp:{}, buf:{}, nonce:g.nonce || P.rand3(), joinName:P.cleanName(myName) || 'Guest', roster:roster || {[N.hostSeat]:{nonce:'---'}}, sentJnet:true});
+  g.names = Object.assign({}, names || g.names); g.names[N.hostSeat] = N.name;
+  if (g.net.internet) NET.publish(g.gid, [P.msgH(g)]);
+}
+function joinNew(){
+  const g = G, r = ui.resume; if (!g || !r || !r.N) return;
+  g.moves = r.moves.slice(); g.net.internet = true; delete g.probe; ui.resume = null; ui.sheet = null;
+  joinAsNew(g, r.N, r.names, r.roster); openGame(g.gid);
 }
 // ---------- incoming ----------
 function onText(text, via, time){
@@ -5280,7 +5396,21 @@ function onText(text, via, time){
   if (isProbe(g)){ probeMsg(g, m); if (m.type !== 'M') return; }
   let changed = false, rewrite = false, newMoves = false;
   if (m.type === 'N'){ if (g.role === 'join' && !g.hostSeat){ applyN(g, m); changed = true; if (cur) toastNow('Connected', `Joined ${esc(m.name)}’s game.`); } }
-  else if (m.type === 'J'){ if (g.role === 'host'){ const s = opp(g.hostSeat); if (g.names[s] !== m.name || !g.joined){ const first = !g.joined; g.names[s] = m.name; g.joined = true; changed = true; if (first && cur) toastNow(`${esc(m.name)} joined`, 'Connected. Moves now appear on both phones.'); } } }
+  else if (m.type === 'H'){ if (g.role === 'host' && nOf(g) > 2){
+      const r = g.roster || (g.roster = {[g.hostSeat]:{nonce:'---'}}); let seat = Object.keys(r).find(s => r[s].nonce === m.nonce); const first = !seat;
+      if (!seat) seat = gSeats(g).find(s => !r[s]);
+      if (seat){ r[seat] = {nonce:m.nonce}; if (g.names[seat] !== m.name){ g.names[seat] = m.name; changed = true; } if (first){ changed = true; if (cur) toastNow(`${esc(m.name)} joined`, `${esc(m.name)} places ${ORD[SEATS.indexOf(seat)]}.${openSeats(g).length ? ` Waiting for ${openSeats(g).length} more.` : ' Everyone is here.'}`); } }
+      const fresh = first || via !== 'internet' || !time || Date.now() / 1000 - time < 120;   // old requests replayed by the relay need no answer
+      if (fresh && g.net.internet) NET.publish(g.gid, seat ? [P.msgK(g, seat, m.nonce, m.name), P.msgS(g)] : [P.msgK(g, '-', m.nonce, '')]);
+    } }
+  else if (m.type === 'K'){ if (nOf(g) > 2){
+      if (m.seat){ const r = g.roster || (g.roster = {}); if (!r[m.seat] || r[m.seat].nonce !== m.nonce){ r[m.seat] = {nonce:m.nonce}; changed = true; } if (g.names[m.seat] !== m.name && m.seat !== g.mySeat){ g.names[m.seat] = m.name; changed = true; } }
+      if (g.awaitSeat && m.nonce === g.nonce){ g.awaitSeat = false;
+        if (m.seat){ g.mySeat = m.seat; g.joined = true; g.names[m.seat] = g.joinName || m.name; changed = true; const al = alertLine(g); if (al && g.net.internet) NET.publish(g.gid, [al]);
+          if (cur) toastNow('You’re in', `You place ${ORD[SEATS.indexOf(m.seat)]} of ${nOf(g)}.`); }
+        else { delete games[g.gid]; LS.set('games', games); if (cur){ goHome(); toastNow('That game is full', `All ${nOf(g)} seats are taken. Ask the host to start a new game.`); } return; } }
+    } }
+  else if (m.type === 'J'){ if (g.role === 'host' && nOf(g) === 2){ const s = opp(g.hostSeat); if (g.names[s] !== m.name || !g.joined){ const first = !g.joined; g.names[s] = m.name; g.joined = true; changed = true; if (first && cur) toastNow(`${esc(m.name)} joined`, 'Connected. Moves now appear on both phones.'); } } }
   else if (m.type === 'M'){
     if (m.i < g.moves.length){ const mine = g.moves[m.i];
       if (mine === m.code){ /* already have it */ }
@@ -5294,10 +5424,11 @@ function onText(text, via, time){
   }
   else if (m.type === 'S'){
     if (g.role !== 'local' && m.moves.length > g.moves.length && g.moves.every((c, i) => m.moves[i] === c)){ for (let i = g.moves.length; i < m.moves.length; i++) g.moves.push(m.moves[i]); changed = newMoves = true; }
+    if (g.role !== 'local' && nOf(g) > 2 && m.n === nOf(g)) gSeats(g).forEach((s, i) => { if (s !== g.mySeat && isPlaceholder(g.names[s], i) && m.names[s] && !isPlaceholder(m.names[s], i)){ g.names[s] = m.names[s]; changed = true; } });
   }
-  else if (m.type === 'X'){ if (g.oneSeat !== m.seat){ g.oneSeat = m.seat; g.hadX = true; changed = true; if (cur && g.mySeat !== m.seat) toastNow('Watching live', `${esc(g.names[m.seat])} is playing both sides on their phone. You’ll see every move here.`); } }
+  else if (m.type === 'X'){ if (g.oneSeat !== m.seat){ g.oneSeat = m.seat; g.hadX = true; changed = true; if (cur && g.mySeat !== m.seat) toastNow('Watching live', `${esc(g.names[m.seat])} is playing ${nOf(g) > 2 ? 'every seat' : 'both sides'} on their phone. You’ll see every move here.`); } }
   else if (m.type === 'A'){ if (m.seat !== g.mySeat){ g.alertIds = g.alertIds || {}; if ((g.alertIds[m.seat] || null) !== m.id){ g.alertIds[m.seat] = m.id; changed = true; } } }
-  else if (m.type === 'Y'){ if (g.oneSeat){ g.oneSeat = null; changed = true; if (cur) toastNow('Two phones again', 'Normal turns resume.'); } }
+  else if (m.type === 'Y'){ if (g.oneSeat){ g.oneSeat = null; changed = true; if (cur) toastNow(nOf(g) > 2 ? 'Separate phones again' : 'Two phones again', 'Normal turns resume.'); } }
   else if (m.type === 'R'){ handleR(g, m, via, time); return; }
   if (!changed) return;
   if (cur) syncCurrent(rewrite, newMoves); else { summarize(g); LS.set('games', games); }
@@ -5311,7 +5442,8 @@ function handleR(g, m, via, time){
   else if (m.n === 0 && have === 0){ G = g; const h = hello(); G = was; if (h) send([h]); }
   else if (m.n > have && Date.now() - (g.lastR || 0) > 30000){ g.lastR = Date.now(); G = g; const r = P.msgR(g); G = was; send([r]); }
 }
-function applyN(g, m){ g.hostSeat = m.hostSeat; g.mySeat = opp(m.hostSeat); g.names[m.hostSeat] = m.name; g.names[g.mySeat] = P.cleanName(myName) || 'Guest';
+function applyN(g, m){ if (m.n > 2){ joinAsNew(g, m); return; }
+  g.hostSeat = m.hostSeat; g.mySeat = opp(m.hostSeat); g.names[m.hostSeat] = m.name; g.names[g.mySeat] = P.cleanName(myName) || 'Guest';
   if (g.net.internet && !g.sentJnet){ NET.publish(g.gid, [P.msgJ(g), alertLine(g)].filter(Boolean)); g.sentJnet = true; } }
 function syncCurrent(rewrite, newMoves){
   let start = applied;
@@ -5339,8 +5471,9 @@ function closeSheet(){ ui.sheet = null; renderLayer(); }
 function saveName(){ const el = $('#myname'); if (el){ myName = P.cleanName(el.value); LS.set('name', myName); } const e2 = $('#name2'); if (e2) LS.set('name2', P.cleanName(e2.value) || 'Player 2'); }
 function hostGame(via){
   saveName();
-  const hs = ui.hseat, g = makeGame({role:'host', hostSeat:hs, mySeat:hs, net:{internet:via !== 'sound', sound:via !== 'internet'}});
-  g.names[hs] = myName || 'Host'; g.names[opp(hs)] = 'Guest';
+  const np = via === 'internet' ? ui.np : 2, hs = np > 2 ? (ui.hseat === 'A' ? 'A' : P.seatsN(np)[np - 1]) : ui.hseat;   // sound links two phones only
+  const g = makeGame({role:'host', n:np, hostSeat:hs, mySeat:hs, net:{internet:via !== 'sound', sound:via !== 'internet'}});
+  g.names[hs] = myName || 'Host'; if (np === 2) g.names[opp(hs)] = 'Guest'; else g.roster = {[hs]:{nonce:'---'}};
   games[g.gid] = g; openGame(g.gid, {fresh:true});
   const n = [P.msgN(g), alertLine(g)].filter(Boolean); if (g.net.internet) NET.publish(g.gid, n); if (g.net.sound && SND.started) chirp(n);
   if (prefs.coach && !prefs.seen.primer){ prefs.seen.primer = 1; savePrefs(); openSheet({k:'primer', n:0}); }
@@ -5380,6 +5513,12 @@ document.addEventListener('click', ev => {
     case 'vtilt': W.view('tilt'); break;
     // ----- sheets
     case 'player': openSheet({k:'player', w:d.w}); break;
+    case 'wfocus': {   // tap a player's wanderer pips: fly to their wanderers on the island, one after another
+      const k = ui.wf && ui.wf.w === d.w && Date.now() - ui.wf.t < 20000 ? ui.wf.k + 1 : 0, n = W.showWanderer(d.w, k);
+      if (n){ ui.wf = {w:d.w, k, t:Date.now()}; if (n > 1) toastNow(`${nm(d.w)}’s wanderers`, `${k % n + 1} of ${n}. Tap again for the next.`); }
+      else toastNow(`${nm(d.w)}’s wanderers`, 'All of them are at home right now.');
+      break; }
+    case 'wshow': closeSheet(); W.showWanderer(d.w, 0, d.i === '' ? null : +d.i); break;
     case 'tiles': openSheet({k:'tiles'}); break;
     case 'undo': openSheet({k:'undo'}); break;
     case 'undook': closeSheet(); act({t:'undo'}); break;
@@ -5391,7 +5530,7 @@ document.addEventListener('click', ev => {
     case 'share': if (G && G.role === 'local'){ NET.publish(G.gid, [P.msgS(G)]); openSheet({k:'share'}); } break;
     case 'recapok': ui.recap = null; clearTimeout(recapTimer); renderLayer(); break;
     case 'coachoff': prefs.coach = false; savePrefs(); render(); toastNow('Coach hidden', 'Turn it back on anytime from the menu.'); break;
-    case 'pref': prefs[d.p] = !prefs[d.p]; savePrefs(); render(); if (d.p === 'flip' && W.ready && G && G.role === 'local') W.setYaw(prefs.flip && E.actor(S) === 'B' ? Math.PI : 0); break;
+    case 'pref': prefs[d.p] = !prefs[d.p]; savePrefs(); render(); if (d.p === 'flip' && W.ready && G && G.role === 'local' && !many()) W.setYaw(prefs.flip && E.actor(S) === 'B' ? Math.PI : 0); break;
     case 'gfx': prefs.gfxChosen = true; setGfx(d.q); break;
     case 'talert': { prefs.alerts = !prefs.alerts; savePrefs(); if (prefs.alerts) alertId();
       if (G && isNet()){ const l = alertLine(); if (l) sendAll([l]); saveStore(); }
@@ -5403,10 +5542,12 @@ document.addEventListener('click', ev => {
     case 'resettips': prefs.seen = {primer:1}; savePrefs(); toastNow('Tips reset', 'One-time rule tips will show again.'); break;
     case 'toastok': { const i = ui.toastQ.indexOf(ui.toastShown); ui.toastQ.splice(i >= 0 ? i : 0, 1); renderLayer(); break; }
     case 'gateok': ui.gate = null; ui.recap = null; render(); pickWorld(); break;
-    case 'rename': { const A = P.cleanName($('#rnA').value) || 'Player 1', B = P.cleanName($('#rnB').value) || 'Player 2'; G.names = {A, B}; decorate(S); saveStore(); closeSheet(); render(); break; }
+    case 'rename': { const nn = {}; seats().forEach((s, i) => { const el = $('#rn' + s); nn[s] = (el && P.cleanName(el.value)) || 'Player ' + (i + 1); }); G.names = nn; decorate(S); saveStore();
+      const first = ui.sheet && ui.sheet.k === 'names'; closeSheet(); render(); if (first && prefs.coach && !prefs.seen.primer){ prefs.seen.primer = 1; savePrefs(); openSheet({k:'primer', n:0}); } break; }
     case 'home': goHome(); break;
     // ----- home screen
     case 'hseat': ui.hseat = d.s; document.querySelectorAll('[data-act=hseat]').forEach(b => b.classList.toggle('on', b.dataset.s === d.s)); break;
+    case 'nplay': saveName(); ui.np = +d.n; LS.set('np', ui.np); render(); break;
     case 'hostnet': hostGame('internet'); break;
     case 'hostsnd': soundStartOrWarn().then(ok => { if (ok) hostGame('sound'); }); break;
     case 'joinnet': saveName(); ui.joinBox = true; render(); setTimeout(() => { const c = $('#jcode'); if (c) c.focus(); }, 60); break;
@@ -5418,14 +5559,17 @@ document.addEventListener('click', ev => {
       ui.joinBox = false; openGame(code); break; }
     case 'joincancel': { clearTimeout(probeTimer); const g = G; if (g && !g.mySeat && g.role === 'join') delete games[g.gid]; ui.resume = null; goHome(); break; }
     case 'resumeas': resumeAs(d.s); break;
+    case 'joinnew': joinNew(); break;
     case 'joinsnd': saveName(); soundStartOrWarn().then(ok => { if (ok){ ui.joining = {any:true}; openSheet({k:'listen'}); } }); break;
     case 'joinsndcancel': ui.joining = null; SND.stop(); closeSheet(); break;
-    case 'local': { saveName(); const g = makeGame({role:'local'}); const me = myName || 'Player 1', other = LS.get('name2', 'Player 2');
-      g.names = ui.hseat === 'A' ? {A:me, B:other} : {A:other, B:me}; games[g.gid] = g; openGame(g.gid, {fresh:true});
-      if (prefs.coach && !prefs.seen.primer){ prefs.seen.primer = 1; savePrefs(); openSheet({k:'primer', n:0}); } break; }
+    case 'local': { saveName(); const np = ui.np, g = makeGame({role:'local', n:np}); const me = myName || 'Player 1', other = LS.get('name2', 'Player 2');
+      if (np === 2) g.names = ui.hseat === 'A' ? {A:me, B:other} : {A:other, B:me}; else g.names[ui.hseat === 'A' ? 'A' : P.seatsN(np)[np - 1]] = me;
+      games[g.gid] = g; openGame(g.gid, {fresh:true});
+      if (np > 2) openSheet({k:'names'});
+      else if (prefs.coach && !prefs.seen.primer){ prefs.seen.primer = 1; savePrefs(); openSheet({k:'primer', n:0}); } break; }
     case 'gopen': openGame(d.g); break;
     case 'gdel': ui.pending = () => { delete games[d.g]; if (G && G.gid === d.g) goHome(); else { LS.set('games', games); render(); } };
-      openSheet({k:'confirm', title:'Delete this game?', text:`${esc(games[d.g].names.A)} vs ${esc(games[d.g].names.B)} (code ${d.g}) will be removed from this phone.`, ok:'Delete'}); break;
+      openSheet({k:'confirm', title:'Delete this game?', text:`${vsNames(games[d.g])} (code ${d.g}) will be removed from this phone.`, ok:'Delete'}); break;
     // ----- linking
     case 'tnet': if (!isNet()) break; G.net.internet = !G.net.internet;
       if (G.net.internet){ NET.connect(G.gid); NET.publish(G.gid, withSnap(fullSync()).concat(G.mySeat ? [P.msgR(G)] : [])); } else NET.disconnect();
@@ -5441,25 +5585,26 @@ document.addEventListener('click', ev => {
     case 'resendsnd': { const last = sndLastLines(); last.forEach(p => SND.send(p)); toastNow('Resending by sound', plural(last.length, 'chirp') + ' queued.'); break; }
     case 'fullsnd': { const lines = fullSync(); chirp(lines); toastNow('Sending the whole game', `${lines.length} messages in a few chirps. Keep the phones close.`); break; }
     case 'onephone': G.oneSeat = G.mySeat; G.xAt = G.moves.length; G.hadX = true; sendAll([P.msgX(G, G.mySeat)]); saveStore(); ui.sheet = null; render(); pickWorld();
-      toastNow('One phone', 'This phone now plays both sides. The other phone watches live.'); break;
+      toastNow('One phone', many() ? 'This phone now plays every seat. The other phones watch live.' : 'This phone now plays both sides. The other phone watches live.'); break;
     case 'takeover': G.oneSeat = G.mySeat; G.xAt = G.moves.length; G.hadX = true; sendAll([P.msgX(G, G.mySeat)]); saveStore(); ui.sheet = null; render(); pickWorld(); break;
     case 'twophones': { const ch = checksOf(G), lines = [P.msgY(G, G.mySeat)]; for (let i = G.xAt || 0; i < G.moves.length; i++) lines.push(P.msgM(G, i, ch[i]));
-      G.oneSeat = null; sendAll(lines); saveStore(); ui.sheet = null; ui.gate = null; render(); pickWorld(); toastNow('Two phones again', 'The other phone is catching up on the moves made meanwhile.'); break; }
+      G.oneSeat = null; sendAll(lines); saveStore(); ui.sheet = null; ui.gate = null; render(); pickWorld(); toastNow(many() ? 'Separate phones again' : 'Two phones again', many() ? 'The other phones are catching up on the moves made meanwhile.' : 'The other phone is catching up on the moves made meanwhile.'); break; }
     case 'upgrade': ui.upSeat = ui.upSeat || 'A'; openSheet({k:'upgrade'}); break;
     case 'upseat': ui.upSeat = d.s; renderLayer(); break;
     case 'upvia': ui.upVia = d.v; renderLayer(); break;
-    case 'upgo': { const via = ui.upVia || 'internet', s = ui.upSeat || 'A';
-      const go = () => { G.role = 'host'; G.hostSeat = G.mySeat = s; G.net = {internet:via !== 'sound', sound:via !== 'internet'}; G.joined = false; G.oneSeat = null;
+    case 'upgo': { const via = many() ? 'internet' : (ui.upVia || 'internet'), s = seats().includes(ui.upSeat) ? ui.upSeat : 'A';
+      const go = () => { G.role = 'host'; G.hostSeat = G.mySeat = s; G.n = seats().length; G.net = {internet:via !== 'sound', sound:via !== 'internet'}; G.joined = false; G.oneSeat = null;
+        if (G.n > 2) G.roster = perSeat(seats(), () => ({nonce:'---'}));   // everyone already has a name: the others pick theirs when they join
         if (G.net.internet){ NET.connect(G.gid); NET.publish(G.gid, withSnap(fullSync())); } if (G.net.sound && SND.started) chirp(fullSync());
         saveStore(); ui.sheet = null; ui.gate = null; render(); pickWorld();
-        toastNow('Hosting', `Code <span class="code">${G.gid}</span>. The other phone joins ${via === 'sound' ? 'by sound' : 'with this code'} and catches up on every move.`); };
+        toastNow('Hosting', `Code <span class="code">${G.gid}</span>. ${G.n > 2 ? 'The other phones join' : 'The other phone joins'} ${via === 'sound' ? 'by sound' : 'with this code'} and catches up on every move.`); };
       if (via !== 'internet') soundStartOrWarn().then(ok => { if (ok) go(); }); else go(); break; }
     case 'invjoin': { const m = ui.invite; ui.invite = null; const net = {internet:m.via === 'internet' || !!(G && G.net.internet), sound:m.via === 'sound' || !!(G && G.net.sound)};
-      if (!games[m.gid]){ const g = games[m.gid] = makeGame({gid:m.gid, role:'join', net}); applyN(g, m); }
+      if (!games[m.gid]){ const g = games[m.gid] = makeGame({gid:m.gid, role:'join', n:m.n || 2, net}); applyN(g, m); }
       openGame(m.gid); break; }
     case 'invno': ui.invite = null; renderLayer(); break;
     case 'confirmok': { const f = ui.pending; ui.pending = null; closeSheet(); if (f) f(); break; }
-    case 'askrematch': ui.pending = () => rematch(); openSheet({k:'confirm', title:'New game?', text:(isNet() ? 'Starts a fresh island with the same players. The other phone gets an invite to join it.' : 'Starts a fresh island with the same players. This game stays in your list.'), ok:'New game'}); break;
+    case 'askrematch': ui.pending = () => rematch(); openSheet({k:'confirm', title:'New game?', text:(isNet() ? `Starts a fresh island with the same players. ${many() ? 'The other phones get' : 'The other phone gets'} an invite to join it.` : 'Starts a fresh island with the same players. This game stays in your list.'), ok:'New game'}); break;
     case 'rematch': rematch(); break;
     case 'showover': ui.overSeen = null; ui.sheet = null; renderLayer(); setTimeout(countUp, 60); break;
     case 'closeover': ui.overSeen = S.v; renderLayer(); break;
@@ -5470,15 +5615,18 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'svol') SND.setOpt('vol', +ev.target.value);
 });
 function rematch(){
-  const old = G, net = isNet();
-  const names = {A:old.names.B, B:old.names.A};          // the other player places first next time
-  const seat = net ? opp(old.mySeat) : null;
-  const g = makeGame({role:net ? 'host' : 'local', hostSeat:seat, mySeat:seat, names, net:Object.assign({}, old.net), joined:false});
+  const old = G, net = isNet(), L = gSeats(old), n = L.length;
+  // the next player places first next time: two players swap; 3-5 go round one seat (online, guests take seats as they rejoin)
+  const names = {}; L.forEach((s, i) => names[s] = old.names[L[(i + 1) % n]]);
+  const seat = net ? (n === 2 ? opp(old.mySeat) : L[(L.indexOf(old.mySeat) - 1 + n) % n]) : null;
+  if (net && n > 2) L.forEach((s, i) => names[s] = s === seat ? old.names[old.mySeat] : 'Player ' + (i + 1));
+  const g = makeGame({role:net ? 'host' : 'local', n, hostSeat:seat, mySeat:seat, names, net:Object.assign({}, old.net), joined:false});
+  if (net && n > 2) g.roster = {[seat]:{nonce:'---'}};
   games[g.gid] = g;
-  const n = net ? P.msgN(g) : null;
-  if (net && old.net.internet) NET.publish(old.gid, [n]);
+  const inv = net ? P.msgN(g) : null;
+  if (net && old.net.internet) NET.publish(old.gid, [inv]);
   ui.overSeen = null; openGame(g.gid, {fresh:true});
-  if (net){ if (g.net.internet) NET.publish(g.gid, [n]); if (g.net.sound && SND.started) chirp([n]); }
+  if (net){ if (g.net.internet) NET.publish(g.gid, [inv]); if (g.net.sound && SND.started) chirp([inv]); }
 }
 document.addEventListener('keydown', ev => {
   if (ev.target.closest && ev.target.closest('input,select,textarea')){ if (ev.key === 'Enter' && ev.target.id === 'jcode'){ ev.preventDefault(); const b = document.querySelector('[data-act=joingo]'); if (b) b.click(); } return; }
@@ -5546,9 +5694,10 @@ if (!okGL) $('#fx').insertAdjacentHTML('beforeend', '<div class="nogl"><div clas
 { const q = new URLSearchParams(location.search);
   const g = q.get('g'), s = q.get('s'), h = q.get('h');
   if (q.has('g') || q.has('open')){ try { history.replaceState(null, '', location.pathname); } catch (_){} }
-  if (g && /^[0-9a-z]{5}$/.test(g) && /^[AB]$/.test(s || '') && /^[AB]$/.test(h || '')){
-    if (!games[g]){ const role = s === h ? 'host' : 'join';
-      games[g] = makeGame({gid:g, role, hostSeat:h, mySeat:s, names:{A:P.cleanName(q.get('a')) || 'Player 1', B:P.cleanName(q.get('b')) || 'Player 2'}, net:{internet:true, sound:false}, joined:true, sentJnet:true}); }
+  const qn = Math.max(2, Math.min(5, +q.get('n') || 2)), QL = P.seatsN(qn);
+  if (g && /^[0-9a-z]{5}$/.test(g) && QL.includes(s || '') && QL.includes(h || '')){
+    if (!games[g]){ const role = s === h ? 'host' : 'join', names = {}; QL.forEach((x, i) => names[x] = P.cleanName(q.get(x.toLowerCase())) || 'Player ' + (i + 1));
+      games[g] = makeGame({gid:g, role, n:qn, hostSeat:h, mySeat:s, names, net:{internet:true, sound:false}, joined:true, sentJnet:true, roster:qn > 2 ? perSeat(QL, () => ({nonce:'---'})) : undefined}); }
     else games[g].net.internet = true;
     LS.set('games', games); openGame(g);
   } else { const o = q.get('open'); const cur = (o && games[o]) ? o : LS.get('cur', null); if (cur && games[cur]) openGame(cur); else { render(); showHomeWorld(); } }

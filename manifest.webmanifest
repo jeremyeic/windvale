@@ -1,7 +1,7 @@
 {
   "name": "Windvale",
   "short_name": "Windvale",
-  "description": "A two-player tile-laying duel on a floating island of villages, paths, shrines and meadows. One phone, two phones online, or by sound.",
+  "description": "A tile-laying game for two to five players on a floating island of villages, paths, shrines and meadows. One phone, several phones online, or two phones by sound.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

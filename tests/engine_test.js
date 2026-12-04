@@ -93,5 +93,44 @@ var m1 = P.parse(P.msgM(Gm, 1, 'b')); ok(m1 && m1.code === 'u', 'M undo parse');
 ok(P.parse('Mk3x9q00zzzzzzzz') === null, 'bad move rejected');
 ok(P.parse(P.msgR(Gm)).n === 2, 'R parse');
 ok(P.parse(P.msgA(Gm, 'B', 'abcd1234')).id === 'abcd1234', 'A parse');
+// 6. three to five players: seats, turn order, conservation, scoring, ties, messages
+var S2p = E.newGame({gid:'abcde'});
+ok(!('seats' in S2p) && Object.keys(S2p.score).join() === 'A,B' && Object.keys(S2p.left).join() === 'A,B', 'a two-player game keeps its old shape');
+var many = 0;
+for (var n = 3; n <= 5; n++) for (var gM = 0; gM < 12; gM++){
+  var gid2 = ''; for (var k2 = 0; k2 < 5; k2++) gid2 += Math.floor(R() * 36).toString(36);
+  var Gn = {gid:gid2, n:n, moves:[]}, stn = [P.fresh(Gn)], Sn = stn[0], L = E.SEATS.slice(0, n), guard2 = 0, order = [];
+  eq(Sn.seats, L, n + ' players: seats');
+  eq(Sn.deck, E.newGame({gid:gid2}).deck, n + ' players: same deck as two players');
+  while (Sn.phase === 'play' && guard2++ < 200){
+    if (R() < 0.06 && stn.length > 1){ Gn.moves.push('u'); stn = P.step(stn, 'u'); Sn = stn[stn.length - 1]; order.pop(); continue; }
+    order.push(Sn.cur);
+    var pl2 = E.placements(Sn), c2 = pl2[Math.floor(R() * pl2.length)], o2 = E.meepleOptions(Sn, c2.x, c2.y, c2.r);
+    var code2 = P.encode({t:'place', x:c2.x, y:c2.y, r:c2.r, f:(o2.length && R() < 0.6) ? o2[Math.floor(R() * o2.length)] : -1});
+    Gn.moves.push(code2); stn = P.step(stn, code2); Sn = stn[stn.length - 1];
+    L.forEach(function(s){ var on = Sn.placed.filter(function(p){ return p.m && p.m.s === s; }).length; ok(on + Sn.left[s] === 7 && Sn.left[s] >= 0, n + ' players: wanderers conserved ' + s); });
+  }
+  ok(Sn.phase === 'over', n + ' players: game ends');
+  ok(order.every(function(s, i){ return s === L[i % n]; }), n + ' players: turns go round in seat order');
+  L.forEach(function(s){ var p = Sn.pts[s], f = Sn.fin[s]; ok(p.c + p.r + p.s + f.c + f.r + f.s + f.f === Sn.score[s], n + ' players: breakdown adds up ' + s); });
+  var top = Math.max.apply(null, L.map(function(s){ return Sn.score[s]; })), tied = L.filter(function(s){ return Sn.score[s] === top; });
+  ok(Sn.winner.draw ? (tied.length > 1 && Sn.winner.tied.join() === tied.join()) : (tied.length === 1 && Sn.winner.who === tied[0]), n + ' players: winner');
+  var r2 = P.replay(Gn); ok(P.stateHash(r2[r2.length - 1]) === P.stateHash(Sn), n + ' players: replay matches');
+  var names = {}; L.forEach(function(s, i){ names[s] = 'P' + s; });
+  var snap2 = P.parse(P.msgS({gid:gid2, n:n, role:'host', hostSeat:L[n - 1], names:names, moves:Gn.moves}));
+  ok(snap2 && snap2.n === n && snap2.hostSeat === L[n - 1] && snap2.names[L[n - 1]] === 'P' + L[n - 1] && snap2.moves.length === Gn.moves.length, n + ' players: snapshot round trip');
+  many++;
+}
+// shared features: the most wanderers wins, ties pay everyone tied
+eq(E.winners({mee:{A:1, B:2, C:2, D:0, E:1}}), ['B', 'C'], 'tie between two of five');
+eq(E.winners({mee:{A:0, B:0, C:0, D:0, E:3}}), ['E'], 'fifth seat wins a feature');
+var Gq = {gid:'k3x9q', n:4, hostSeat:'A', names:{A:'Ana', B:'Ben', C:'Cy', D:'Dee'}, nonce:'x7q', joinName:'Dee', moves:[]};
+var pn = P.parse(P.msgN(Gq)); ok(pn && pn.n === 4 && pn.hostSeat === 'A', 'N carries the player count');
+ok(P.parse(P.msgN({gid:'k3x9q', hostSeat:'B', names:{B:'Ben'}})).n === 2, 'two-player N unchanged');
+var ph = P.parse(P.msgH(Gq)); ok(ph && ph.type === 'H' && ph.nonce === 'x7q' && ph.name === 'Dee' && P.msgH(Gq).length <= 16, 'H parse');
+var pk = P.parse(P.msgK(Gq, 'C', 'x7q', 'Dee')); ok(pk && pk.seat === 'C' && pk.nonce === 'x7q' && pk.name === 'Dee', 'K parse');
+ok(P.parse(P.msgK(Gq, '-', 'x7q', '')).seat === null, 'K full');
+ok(P.parse(P.msgA(Gq, 'E', 'abcd1234')).seat === 'E' && P.parse(P.msgX(Gq, 'D')).seat === 'D', 'A and X take seats C-E');
+print('3-5 player games ' + many);
 print('games ' + games + ', moves ' + totalMoves + ', set aside ' + discards + ', checks ' + checks);
 if (!fails) print('ENGINE TESTS PASSED'); else print(fails + ' FAILURES');
