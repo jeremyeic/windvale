@@ -70,7 +70,7 @@ def serve(handler, port):
     threading.Thread(target=s.serve_forever, daemon=True).start(); return s
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
-SITE_PORT, RELAY_PORT = 8795, 8796
+SITE_PORT = int(os.environ.get("WV_PORT", "8795")); RELAY_PORT = SITE_PORT + 1   # WV_PORT lets two test runs share the machine
 serve(partial(Quiet, directory=ROOT), SITE_PORT); serve(RelayHandler, RELAY_PORT)
 URL = 'http://127.0.0.1:%d/' % SITE_PORT
 INIT = """(() => { const R='http://127.0.0.1:%d';
