@@ -78,6 +78,8 @@ score less and meadows score for every finished village they touch. Most points 
 
 Windvale uses the familiar tile-laying mechanics of the genre, with original names, text, art and 3D world.
 
+Zoom all the way in and look around: villagers stroll the lanes, and the island hides a few small surprises for sharp eyes.
+
 ## Ways to play
 - **One phone:** *Pass and play*. A pass-the-phone screen shows a short recap of the last turn. Optionally flip the
   board for the other player.
@@ -98,8 +100,9 @@ Windvale uses the familiar tile-laying mechanics of the genre, with original nam
   upgrade a pass-and-play game to two phones.
 - **Graphics:** *Lush* or *Simple* in the menu. If the island runs slowly on a device, Windvale switches to Simple
   once by itself and says so.
-- **Controls:** tap a glowing square to try the tile there, tap again (or the arrows) to turn it, drag to look around,
-  pinch or scroll to zoom. On a keyboard: R turns, Enter places, Esc steps back.
+- **Controls:** tap a glowing square to try the tile there, tap again (or the arrows) to turn it. Drag to look around,
+  pinch or scroll to zoom, twist two fingers to turn the view and slide two fingers up or down to tilt it (right-drag
+  turns with a mouse; a Mac trackpad twists in Safari). On a keyboard: R turns, Enter places, Esc steps back.
 
 ## How sync works
 Both phones build the same game from a seed derived from the game code, then replay the same short move codes.

@@ -441,7 +441,8 @@ def chirp_wav(page, texts, path, proto):
     out += [0.0] * 48000
     wav_write(path, out)
 def snd_ctx(pw, d, wav):
-    args = GPU + ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav, '--autoplay-policy=no-user-gesture-required']
+    args = GPU + ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav, '--autoplay-policy=no-user-gesture-required',
+            '--disable-audio-output']   # a virtual audio sink, so the test doesn't depend on this computer's speakers
     ctx = pw.chromium.launch_persistent_context(d, channel='chrome', headless=True, viewport=PHONE, args=args, service_workers='block', permissions=['microphone'])
     ctx.add_init_script(INIT)
     ctx.add_init_script("try{ if(!localStorage.getItem('windvale.prefs')) localStorage.setItem('windvale.prefs', JSON.stringify({seen:{primer:1}})); }catch(e){}")
