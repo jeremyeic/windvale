@@ -78,7 +78,9 @@ score less and meadows score for every finished village they touch. Most points 
 
 Windvale uses the familiar tile-laying mechanics of the genre, with original names, text, art and 3D world.
 
-Zoom all the way in and look around: villagers stroll the lanes, and the island hides a few small surprises for sharp eyes.
+Zoom all the way in and look around: villagers stroll the lanes, sheep, cows, hens and ducks go about their day (lambs
+skip, rams butt heads, a sheepdog fetches strays back), horse and donkey carts trundle along the roads (now and then a
+wheel comes off, a horse bolts or a donkey refuses to budge), and the island hides a few small surprises for sharp eyes.
 
 ## Ways to play
 - **Players:** pick 2, 3, 4 or 5 on the home screen. Everyone draws from one shared stack of tiles and has seven wanderers.

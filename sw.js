@@ -1,5 +1,5 @@
 // Windvale service worker. Pages: network first (so updates arrive). Everything else: cache first. The relay is never cached.
-const CACHE = 'windvale-20261204-0112-5d84e5f0';
+const CACHE = 'windvale-20261204-0836-9f8b1a0d';
 const EXTRA = ['https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js', 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;600;700;800;900&display=swap'];
 const CORE = ['./', 'index.html', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
