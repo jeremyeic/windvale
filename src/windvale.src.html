@@ -2403,7 +2403,7 @@ const FOLKPAL = {cloth:['#c0504a', '#4f7fae', '#6a9a5a', '#d8a040', '#8a5a9a', '
 // a child flying a kite, someone fishing at a pond, and a hot-air balloon drifting round the island
 // the five seat colours: ember red, lake blue, sunflower gold, heather purple, slate grey (and lighter ones for sparkles)
 const SEATCOL = {A:'#e0583a', B:'#3a7fd5', C:'#e3a21f', D:'#8e5cc4', E:'#4a525e'}, SEATFX = {A:'#ff8a5c', B:'#6fb0ff', C:'#ffd25e', D:'#b98cf0', E:'#aab6c6'};
-const EGG = {black:[col('#2a2630'), col('#5a5462')], dogK:col('#26242a'), dogW:col('#f4f0e8'), heart:col('#ff5f86'), kite:[col('#e8473a'), col('#ffd25a'), col('#4f8fd6')], bobber:col('#e8473a'), hisHair:col('#5e3f27'), herHair:col('#76502f')};
+const EGG = {black:[col('#2a2630'), col('#5a5462')], dogK:col('#26242a'), dogW:col('#f4f0e8'), heart:col('#ff5f86'), kite:[col('#e8473a'), col('#ffd25a'), col('#4f8fd6')], bobber:col('#e8473a'), hisHair:col('#5e3f27'), herHair:col('#76502f'), coupleSkin:col('#efcaa9')};
 const _ek = new THREE.Vector3(), _eq = new THREE.Quaternion(), _ep = new THREE.Vector3(), _es = new THREE.Vector3(), _em = new THREE.Matrix4();
 // add a shape tilted by th towards the heading a (heading: direction (sin a, cos a) in the ground plane)
 function eggTilt(M, pr, x, y, z, sx, sy, sz, a, th, c){
@@ -2426,9 +2426,9 @@ function wee(M, r, u, v, a, o){
   return {hx, hh, hz};
 }
 // two sweethearts face to face, leaning in for a kiss (the floating heart is animated: type 'heart')
-function kissingCouple(M, r, u, v, a){   // both brown-haired with the same skin tone: his hair a little longer than short, hers long
+function kissingCouple(M, r, u, v, a){   // both brown-haired with the same light tan skin: his hair a little longer than short, hers long
   const dx = Math.sin(a), dz = Math.cos(a), c1 = pick(r, FOLKPAL.cloth); let c2 = pick(r, FOLKPAL.cloth); if (c2 === c1) c2 = FOLKPAL.cloth[(FOLKPAL.cloth.indexOf(c1) + 3) % FOLKPAL.cloth.length];
-  const skin = FOLKPAL.skin[Math.floor(hash2(u * 97 + 3, v * 89 + 7) * FOLKPAL.skin.length) % FOLKPAL.skin.length];   // (not from r, so the rest of the tile stays put)
+  const skin = EGG.coupleSkin;   // a light golden tan, lighter than most but not pale
   wee(M, r, u - dx * .015, v - dz * .015, a, {lean:.3, cloth:c1, arms:1.25, hair:EGG.hisHair, skin, nape:true});
   wee(M, r, u + dx * .015, v + dz * .015, a + Math.PI, {lean:.3, cloth:c2, s:.94, arms:1.25, hair:EGG.herHair, skin, long:true, dress:true});
 }
