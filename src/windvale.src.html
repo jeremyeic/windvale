@@ -2417,8 +2417,8 @@ function wee(M, r, u, v, a, o){
   const hy = .0287 * s * (o.sit ? .7 : 1), hx = u + dx * Math.sin(lean) * hy, hz = v + dz * Math.sin(lean) * hy, hh = hy * Math.cos(lean);
   M.s = 'plain'; M.add(PRm.sph, hx, hh, hz, .0128 * s, .0128 * s, .0128 * s, 0, skin);
   M.s = ''; M.add(PRm.hemi, hx - dx * .0012 * s, hh + .0006 * s, hz - dz * .0012 * s, .0138 * s, .0124 * s, .0138 * s, 0, hair);
-  if (o.nape){ const y0 = hh - .0118 * s, f = Math.sin(lean) * y0 - .0042 * s;   // hair a little longer, down to the nape and over the ears
-    eggTilt(M, PRm.cylS, u + dx * f, y0, v + dz * f, .0122 * s, hh - y0 + .002 * s, .0122 * s, a, lean, hair); }
+  if (o.fringe){ const fo = .0041 * s, fu = .0039 * s;   // a bit more hair at the front: a soft fringe over the forehead (the head is .0128 across)
+    M.s = ''; M.add(PRm.sph, hx + dx * fo, hh + fu, hz + dz * fo, .0112 * s, .0058 * s, .0072 * s, a, hair); }
   if (o.long){ const y0 = .0085 * s * sit, f = Math.sin(lean) * y0 - .0046 * s;   // long hair falling down the back
     eggTilt(M, PRm.cylS, u + dx * f, y0, v + dz * f, .0112 * s, hh - y0 + .002 * s, .0112 * s, a, lean, hair); }
   if (o.arms){ M.s = 'cloth'; for (const k of [-1, 1]) eggTilt(M, PRm.cyl6, u + Math.cos(a) * k * .0062 * s, .02 * s * sit, v - Math.sin(a) * k * .0062 * s, .0036 * s, .011 * s, .0036 * s, a, o.arms, cloth); }
@@ -2426,10 +2426,10 @@ function wee(M, r, u, v, a, o){
   return {hx, hh, hz};
 }
 // two sweethearts face to face, leaning in for a kiss (the floating heart is animated: type 'heart')
-function kissingCouple(M, r, u, v, a){   // both brown-haired with the same light tan skin: his hair a little longer than short, hers long
+function kissingCouple(M, r, u, v, a){   // both brown-haired with the same light skin: his hair short with a fuller fringe, hers long
   const dx = Math.sin(a), dz = Math.cos(a), c1 = pick(r, FOLKPAL.cloth); let c2 = pick(r, FOLKPAL.cloth); if (c2 === c1) c2 = FOLKPAL.cloth[(FOLKPAL.cloth.indexOf(c1) + 3) % FOLKPAL.cloth.length];
   const skin = EGG.coupleSkin;   // a light golden tan, lighter than most but not pale
-  wee(M, r, u - dx * .015, v - dz * .015, a, {lean:.3, cloth:c1, arms:1.25, hair:EGG.hisHair, skin, nape:true});
+  wee(M, r, u - dx * .015, v - dz * .015, a, {lean:.3, cloth:c1, arms:1.25, hair:EGG.hisHair, skin, fringe:true});
   wee(M, r, u + dx * .015, v + dz * .015, a + Math.PI, {lean:.3, cloth:c2, s:.94, arms:1.25, hair:EGG.herHair, skin, long:true, dress:true});
 }
 // the angler sits on the bank facing the water with a rod; the float bobs (type 'bob')
