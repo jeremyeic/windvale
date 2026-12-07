@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Windvale">
-<meta name="build" content="20261204-0903-1e398911">
+<meta name="build" content="20261207-0021-e4b069a2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2412,11 +2412,13 @@ function eggTilt(M, pr, x, y, z, sx, sy, sz, a, th, c){
 // a little villager in the townsfolk style, standing (or sitting) at (u, v), facing heading a, leaning lean towards it
 function wee(M, r, u, v, a, o){
   o = o || {}; const PRm = prims(), s = o.s || 1, lean = o.lean || 0, dx = Math.sin(a), dz = Math.cos(a), sit = o.sit ? .62 : 1;
-  const cloth = o.cloth || pick(r, FOLKPAL.cloth), skin = pick(r, FOLKPAL.skin), hair = o.hair || pick(r, FOLKPAL.hair);
+  const cloth = o.cloth || pick(r, FOLKPAL.cloth), sk = pick(r, FOLKPAL.skin), skin = o.skin || sk, hair = o.hair || pick(r, FOLKPAL.hair);
   const wd = o.dress ? 1.22 : 1; M.s = 'cloth'; eggTilt(M, PRm.cylT, u, 0, v, .017 * s * wd, .024 * s * sit, .017 * s * wd, a, lean, cloth);
   const hy = .0287 * s * (o.sit ? .7 : 1), hx = u + dx * Math.sin(lean) * hy, hz = v + dz * Math.sin(lean) * hy, hh = hy * Math.cos(lean);
   M.s = 'plain'; M.add(PRm.sph, hx, hh, hz, .0128 * s, .0128 * s, .0128 * s, 0, skin);
   M.s = ''; M.add(PRm.hemi, hx - dx * .0012 * s, hh + .0006 * s, hz - dz * .0012 * s, .0138 * s, .0124 * s, .0138 * s, 0, hair);
+  if (o.nape){ const y0 = hh - .0118 * s, f = Math.sin(lean) * y0 - .0042 * s;   // hair a little longer, down to the nape and over the ears
+    eggTilt(M, PRm.cylS, u + dx * f, y0, v + dz * f, .0122 * s, hh - y0 + .002 * s, .0122 * s, a, lean, hair); }
   if (o.long){ const y0 = .0085 * s * sit, f = Math.sin(lean) * y0 - .0046 * s;   // long hair falling down the back
     eggTilt(M, PRm.cylS, u + dx * f, y0, v + dz * f, .0112 * s, hh - y0 + .002 * s, .0112 * s, a, lean, hair); }
   if (o.arms){ M.s = 'cloth'; for (const k of [-1, 1]) eggTilt(M, PRm.cyl6, u + Math.cos(a) * k * .0062 * s, .02 * s * sit, v - Math.sin(a) * k * .0062 * s, .0036 * s, .011 * s, .0036 * s, a, o.arms, cloth); }
@@ -2424,10 +2426,11 @@ function wee(M, r, u, v, a, o){
   return {hx, hh, hz};
 }
 // two sweethearts face to face, leaning in for a kiss (the floating heart is animated: type 'heart')
-function kissingCouple(M, r, u, v, a){   // he has short brown hair, she has long brown hair
+function kissingCouple(M, r, u, v, a){   // both brown-haired with the same skin tone: his hair a little longer than short, hers long
   const dx = Math.sin(a), dz = Math.cos(a), c1 = pick(r, FOLKPAL.cloth); let c2 = pick(r, FOLKPAL.cloth); if (c2 === c1) c2 = FOLKPAL.cloth[(FOLKPAL.cloth.indexOf(c1) + 3) % FOLKPAL.cloth.length];
-  wee(M, r, u - dx * .015, v - dz * .015, a, {lean:.3, cloth:c1, arms:1.25, hair:EGG.hisHair});
-  wee(M, r, u + dx * .015, v + dz * .015, a + Math.PI, {lean:.3, cloth:c2, s:.94, arms:1.25, hair:EGG.herHair, long:true, dress:true});
+  const skin = FOLKPAL.skin[Math.floor(hash2(u * 97 + 3, v * 89 + 7) * FOLKPAL.skin.length) % FOLKPAL.skin.length];   // (not from r, so the rest of the tile stays put)
+  wee(M, r, u - dx * .015, v - dz * .015, a, {lean:.3, cloth:c1, arms:1.25, hair:EGG.hisHair, skin, nape:true});
+  wee(M, r, u + dx * .015, v + dz * .015, a + Math.PI, {lean:.3, cloth:c2, s:.94, arms:1.25, hair:EGG.herHair, skin, long:true, dress:true});
 }
 // the angler sits on the bank facing the water with a rod; the float bobs (type 'bob')
 function angler(M, r, u, v, a){
