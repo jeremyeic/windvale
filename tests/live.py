@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Live check against the published site and the real ntfy.sh relay (no mocks).
-Two separate browser profiles play each other online for a few turns (with a take-back), compare game-check codes,
-then a third, empty profile resumes the game by its code and makes a move that reaches the host.
-Run: <venv>/bin/python tests/live.py [URL]   (default: the GitHub Pages site). Uses roughly 40 relay messages."""
-import random, sys, time
+"""Live check against the published site and the real game relay (https://game-relay.jeremyeichhorn.workers.dev, no mocks).
+Two separate browser profiles play each other online for a few turns (with a take-back), compare game-check codes, see
+each other's presence, then a third, empty profile resumes the game by its code and makes a move that reaches the host.
+Run: <venv>/bin/python tests/live.py [URL]   (default: the GitHub Pages site). About 20 relay messages (no daily limit)."""
+import json, random, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'https://jeremyeic.github.io/windvale/'
@@ -64,6 +64,10 @@ with sync_playwright() as pw:
     t0 = time.time(); B.page.wait_for_function('() => window.__WV.G && window.__WV.G.mySeat', timeout=30000)
     check('guest joined through the real relay in %.1fs' % (time.time() - t0), B.ev('() => window.__WV.G.mySeat') == 'B')
     A.page.wait_for_function('() => window.__WV.G.joined', timeout=20000); check('host sees the guest', A.ev('() => window.__WV.G.names.B') == 'Ben')
+    base = A.ev('() => window.__WV.NET.BASE'); check('the page uses the game relay', 'game-relay.' in base, base)
+    try: A.page.wait_for_function('() => window.__WV.NET.here("B")', timeout=30000); seen = True
+    except Exception: seen = False
+    check('host sees the guest looking at the game (presence)', seen)
     lat = []
     for i in range(8):
         me, other = (A, B) if A.ev('() => window.__WV.E.actor(window.__WV.S)') == 'A' else (B, A)
@@ -78,6 +82,10 @@ with sync_playwright() as pw:
     time.sleep(0.5)
     check('both phones in step after 8 turns (hash %s, move %d)' % (A.hash(), A.moves()), A.hash() == B.hash() and A.moves() == B.moves(), (A.hash(), B.hash()))
     if lat: print('move delivery: median %.2fs, max %.2fs' % (sorted(lat)[len(lat) // 2], max(lat)))
+    topic = A.ev('() => window.__WV.NET.topicOf(window.__WV.G.gid)')
+    rq = urllib.request.Request(base + '/' + topic + '/json?since=all', headers={'User-Agent': 'windvale-live-check'})
+    stored = [json.loads(l) for l in urllib.request.urlopen(rq, timeout=20).read().decode().splitlines() if l.strip()]
+    check('the relay holds the game (%d messages)' % len(stored), len(stored) >= 8 and all('message' in m and 'time' in m for m in stored))
     B.ctx.close()
     C = Phone(b, 'C'); C.page.goto(URL); C.page.fill('#myname', 'Ben'); C.click('[data-act=joinnet]'); C.page.fill('#jcode', code); C.click('[data-act=joingo]')
     try: C.page.wait_for_selector('[data-act=resumeas][data-s=B]', timeout=30000); asked = True

@@ -28,8 +28,8 @@ wheel comes off, a horse bolts or a donkey refuses to budge), and the island hid
 - **One phone:** *Pass and play*. A pass-the-phone screen shows a short recap of the last turn. With two players you
   can flip the board for the other player.
 - **Phones online:** one phone taps *Host online* and shares the 5-character code; each other player taps
-  *Join or resume* and types it, and takes the next open seat. Moves travel through the public
-  [ntfy.sh](https://ntfy.sh) relay. No accounts.
+  *Join or resume* and types it, and takes the next open seat. Moves travel through the game relay, a small
+  Cloudflare Worker (`relay/` in the Games folder). No accounts.
 - **Resume with the code:** on any phone or computer, *Join or resume* with the game's code rebuilds the game from the
   relay and asks which player you are (if it can't tell). This also moves a pass-and-play game to another device:
   menu → *Continue on another device*.
@@ -39,8 +39,8 @@ wheel comes off, a horse bolts or a donkey refuses to budge), and the island hid
 - **Game check:** the Connection sheet shows a 4-letter code for the current game state and the move number. Every
   phone should match; if they don't, a warning appears with *Resend*.
 - **Turn alerts:** turn on in Connection (or Options on the home screen), subscribe to the shown topic in the free
-  [ntfy app](https://ntfy.sh), and the phone before yours pushes a notification when it passes the turn to you. Tapping it
-  reopens that game in the browser and quietly catches up.
+  [ntfy app](https://ntfy.sh), and the phone before yours pushes a notification when it passes the turn to you (not when
+  you already have the game open in front of you). Tapping it reopens that game in the browser and quietly catches up.
 - Switch modes anytime from the menu: internet or sound on/off, one phone (the other watches live) and back, or
   upgrade a pass-and-play game to two phones.
 - **Graphics:** *Lush* or *Simple* in the menu. If the island runs slowly on a device, Windvale switches to Simple
@@ -54,8 +54,9 @@ Every phone builds the same game from a seed derived from the game code, then re
 Each move message (at most 16 characters) carries the game code, the move number and a checksum of the resulting
 state. Online, a phone also posts a compact snapshot of the whole move list so a newcomer can rebuild the game.
 
-The relay keeps messages for about 12 hours and allows roughly 250 messages per day per phone. After a long break,
-the phone that still has the game should open it (it re-posts the snapshot) or tap *Resend everything*.
+The relay (https://game-relay.jeremyeichhorn.workers.dev) keeps a game's moves for 30 days after its last one, with no
+daily limit. Turn alerts still go through ntfy.sh, which allows about 250 a day per network. After a longer break, the
+phone that still has the game should open it (it re-posts the snapshot) or tap *Resend everything*.
 
 ## Development
 Everything lives in one file, `src/windvale.src.html`, split into marked sections
@@ -64,4 +65,4 @@ sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 buil
 files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
 simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
 
-Build: 20261207-0930-47078828
+Build: 20261212-1655-70066f09

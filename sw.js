@@ -1,5 +1,5 @@
 // Windvale service worker. Pages: network first (so updates arrive). Everything else: cache first. The relay is never cached.
-const CACHE = 'windvale-20261207-0930-47078828';
+const CACHE = 'windvale-20261212-1655-70066f09';
 const EXTRA = ['https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js', 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;600;700;800;900&display=swap'];
 const CORE = ['./', 'index.html', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.hostname.endsWith('ntfy.sh')) return;          // live relay: never cache
+  if (url.hostname.endsWith('ntfy.sh') || url.hostname.startsWith('game-relay.')) return;   // live relay and alerts: never cache
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); } return r; })
       .catch(() => caches.match('index.html', {ignoreSearch: true})));
