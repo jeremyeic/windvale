@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Windvale">
-<meta name="build" content="20261212-1655-70066f09">
+<meta name="build" content="20261213-2350-45becd67">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1029,7 +1029,17 @@ const NET = (() => {
   beat = setInterval(() => { if (ws && ws.readyState === 1) say(shown() ? 'h' + (me() || '') : 'ping'); }, BEAT_MS);
   // is that seat's phone looking at this game right now? (when unsure: no, so the alert goes)
   const isHere = seat => !!(seat && ws && here[seat] && Date.now() - here[seat] < HERE_MS);
-  return { connect, disconnect, publish, topicOf, here: isHere, BASE,
+  // Everything the relay holds for a game, oldest first, as [{time, lines}]; null if the relay can't be reached.
+  // A phone joining by code reads this first to tell a fresh invite from a game under way ("Which player are you?").
+  async function history(gid){
+    try {
+      const r = await fetch(BASE + '/' + topicOf(gid) + '/json?since=all', {cache: 'no-store'});
+      if (!r.ok) return null;
+      return (await r.text()).split('\n').map(l => { try { return JSON.parse(l); } catch (_) { return null; } })
+        .filter(d => d && typeof d.message === 'string').map(d => ({time: d.time, lines: d.message.split('\n').map(t => t.trim()).filter(Boolean)}));
+    } catch (_) { return null; }
+  }
+  return { connect, disconnect, publish, topicOf, history, here: isHere, BASE,
     set onText(f){ onText = f; }, set onStatus(f){ onStatus = f; }, set me(f){ me = f || (() => ''); },
     get status(){ return status; }, get pending(){ return outbox.length; }, get lastErr(){ return lastErr; }, get gid(){ return wsGid; } };
 })();
@@ -8958,10 +8968,12 @@ function shareSheet(){
    <div class="actions"><button class="btn main" data-act="close">Done</button></div>`;
 }
 function resumeSheet(){
-  const r = ui.resume || {}, L = P.seatsN(r.np || 2), open = r.open || [], inn = L.filter(s => !open.includes(s));
-  return `<h2>Found game ${G.gid}</h2><p>${L.map(s => esc(r.names[s])).join(L.length > 2 ? ', ' : ' vs ')} · ${plural(r.n, 'move')} so far.</p><h3>Which player are you?</h3>
-   <div class="actions" style="grid-template-columns:1fr 1fr">${inn.map((s, i) => `<button class="btn ${i ? 'sky' : 'main'}" data-act="resumeas" data-s="${s}">${esc(r.names[s])}<small>places ${ORD[SEATS.indexOf(s)]}</small></button>`).join('')}</div>
-   ${open.length && r.N ? `<div class="actions"><button class="btn gold" data-act="joinnew">I’m new: join as ${esc(P.cleanName(myName) || 'Guest')}<small>${plural(open.length, 'seat')} still open</small></button></div>` : ''}
+  const r = ui.resume || {}, L = P.seatsN(r.np || 2), open = r.open || [], inn = L.filter(s => !open.includes(s)), two = L.length === 2, me = esc(P.cleanName(myName) || 'Guest');
+  const seatBtn = (s, i) => two && open.includes(s) ? `<button class="btn sky" data-act="joinnew" data-s="${s}">Join as ${me}<small>the open seat</small></button>`
+    : `<button class="btn ${i ? 'sky' : 'main'}" data-act="resumeas" data-s="${s}">${esc(r.names[s])}<small>places ${ORD[SEATS.indexOf(s)]}</small></button>`;
+  return `<h2>Found game ${G.gid}</h2><p>${L.map(s => two && open.includes(s) ? 'an open seat' : esc(r.names[s])).join(L.length > 2 ? ', ' : ' vs ')} · ${plural(r.n, 'move')} so far.</p><h3>Which player are you?</h3>
+   <div class="actions" style="grid-template-columns:1fr 1fr">${(two ? L : inn).map(seatBtn).join('')}</div>
+   ${!two && open.length && r.N ? `<div class="actions"><button class="btn gold" data-act="joinnew">I’m new: join as ${me}<small>${plural(open.length, 'seat')} still open</small></button></div>` : ''}
    <p class="sub">This phone takes over that seat. If the other device is still open in the same seat, use only one of them.</p><div class="actions"><button class="btn alt" data-act="joincancel">Cancel</button></div>`;
 }
 function rulesHTML(){
@@ -9291,9 +9303,12 @@ function alertLine(g, force){
   if (!force && want === '-' && !g.sentA) return null;
   g.sentA = want; return P.msgA(g, g.mySeat, myAlert());
 }
+// hello lines for a full resend: a two-player game names both players and the host seat (N, and J once the guest is in),
+// so a phone that only knows the code can tell a game under way from a fresh invite and ask which player it is
+const helloAll = () => { const h = hello(); if (!h) return []; if (nOf(G) > 2) return [h]; return [P.msgN(G)].concat(G.role === 'join' || G.joined ? [P.msgJ(G)] : []); };
 function fullSync(from = 0){
-  const h = hello(); if (!h) return [];
-  const ch = checksOf(G), lines = [h].concat(rosterLines(G)); for (let i = from; i < G.moves.length; i++) lines.push(P.msgM(G, i, ch[i]));
+  const hs = helloAll(); if (!hs.length) return [];
+  const ch = checksOf(G), lines = hs.concat(rosterLines(G)); for (let i = from; i < G.moves.length; i++) lines.push(P.msgM(G, i, ch[i]));
   if (G.oneSeat) lines.push(P.msgX(G, G.oneSeat)); else if (G.hadX) lines.push(P.msgY(G, G.mySeat));
   if (G.mySeat && (prefs.alerts || G.sentA)) lines.push(alertLine(G, true));
   return lines;
@@ -9317,9 +9332,19 @@ function resend(){
 let probeTimer = null;
 function startProbe(){
   if (!isProbe(G)) return;
-  G.probe = {t0:Date.now(), none:false};
-  if (G.net.internet){ NET.connect(G.gid); NET.publish(G.gid, [P.msgR(G)]); }
-  scheduleProbe(G); renderLayer();
+  const g = G, pr = g.probe = {t0:Date.now(), none:false};
+  if (g.net.internet){ NET.connect(g.gid);
+    NET.history(g.gid).then(hist => {          // read what the relay holds, then decide at once
+      if (g.probe !== pr || !isProbe(g)) return;
+      if (hist && hist.length) hist.forEach(r => r.lines.forEach(t => onText(t, 'internet', r.time)));
+      if (g.probe !== pr) return;
+      // the whole game is stored (it starts with the invite): decide now. Otherwise (a new code, or the relay forgot the
+      // start of the game) ask a phone that has it to resend: its answer names both players; the timers decide after it.
+      if (pr.N || (pr.S && pr.S.hostSeat === 'L')){ clearTimeout(probeTimer); decideProbe(g); }
+      else NET.publish(g.gid, [P.msgR(g)]);
+    });
+  }
+  scheduleProbe(g); renderLayer();
 }
 function scheduleProbe(g){
   clearTimeout(probeTimer);
@@ -9365,22 +9390,29 @@ function decideProbe(g){
     const roster = {[hs]:{nonce:'---'}}; for (const s in (pr.K || {})){ roster[s] = {nonce:pr.K[s].nonce}; names[s] = pr.K[s].name; }
     if (hs !== 'L') L.forEach((s, i) => { if (!roster[s] && pr.S && !isPlaceholder(pr.S.names[s], i)) roster[s] = {nonce:'---'}; });
     const moves = longest(pr.S ? pr.S.moves : [], g.moves), open = hs === 'L' ? [] : L.filter(s => !roster[s]);
-    if (pr.N && open.length && !moves.length){ joinAsNew(g, pr.N, names, roster); delete g.probe; if (cur){ openGame(g.gid); } return; }
+    // a fresh table (no moves, nobody but the host) seats a new player; anything else asks who this is
+    if (pr.N && open.length && !moves.length && Object.keys(roster).length <= 1){ joinAsNew(g, pr.N, names, roster); delete g.probe; if (cur){ openGame(g.gid); } return; }
     if (!cur) return;
     ui.resume = {hs, names, moves, n:moves.length, np, open, N:pr.N || null, roster, x:((pr.S || pr.N).x) | 0};
     if (!ui.sheet || ui.sheet.k !== 'resume') openSheet({k:'resume'}); else renderLayer();
     return;
   }
-  if (pr.N && !pr.J){   // a fresh invite (or a one-phone game turned into a two-phone one): join as the guest
-    applyN(g, pr.N); if (pr.S) g.moves = longest(pr.S.moves, g.moves); delete g.probe;
-    if (cur){ openGame(g.gid); toastNow('Connected', `You’re playing ${esc(pr.N.name)}.${g.moves.length ? ` Caught up on ${plural(g.moves.length, 'move')}.` : ''}`); } return;
+  const moves = longest(pr.S ? pr.S.moves : [], g.moves);
+  if (pr.N && !pr.J && !moves.length){   // a fresh invite (no guest, no moves): join as the guest
+    applyN(g, pr.N); delete g.probe;
+    if (cur){ openGame(g.gid); toastNow('Connected', `You’re playing ${esc(pr.N.name)}.`); } return;
   }
-  if (pr.J || pr.S || g.moves.length){
+  if (pr.N || pr.J || pr.S || g.moves.length){   // a game under way: ask which player this is (never guess from the name)
     if (!cur) return;
-    const hs = pr.S ? pr.S.hostSeat : pr.N ? pr.N.hostSeat : 'A';
+    const hs = pr.S ? pr.S.hostSeat : pr.N ? pr.N.hostSeat : 'A', gs = opp(hs);
     const names = pr.S ? Object.assign({}, pr.S.names) : {A:'Player 1', B:'Player 2'};
-    if (!pr.S){ if (pr.N) names[pr.N.hostSeat] = pr.N.name; if (pr.J) names[opp(hs)] = pr.J.name; }
-    ui.resume = {hs, names, moves:longest(pr.S ? pr.S.moves : [], g.moves), n:longest(pr.S ? pr.S.moves : [], g.moves).length, x:((pr.S || pr.N || {}).x) | 0};
+    if (pr.N) names[hs] = names[hs] && pr.S ? names[hs] : pr.N.name; if (pr.J) names[gs] = pr.J.name;
+    // the invite but no J: nobody has joined yet (the stored game or a full resend carries J once someone has), so the
+    // guest seat is open. Only a snapshot (no phone answered): the seat is open if it still has the host's placeholder name.
+    const N = pr.N || (pr.S ? {type:'N', gid:g.gid, n:2, x:pr.S.x | 0, hostSeat:hs, name:names[hs]} : null);
+    const open = pr.J || !N ? [] : pr.N ? [gs] : names[gs] === 'Guest' ? [gs] : [];
+    ui.resume = {hs, names, moves, n:moves.length, np:2, open, N, x:((pr.S || pr.N || {}).x) | 0};
+    g.names = Object.assign({}, names); if (S){ S.names = Object.assign({}, names); render(); }   // the board behind shows the real names
     if (!ui.sheet || ui.sheet.k !== 'resume') openSheet({k:'resume'}); else renderLayer();
     return;
   }
@@ -9402,7 +9434,9 @@ function joinAsNew(g, N, names, roster){
 function joinNew(){
   const g = G, r = ui.resume; if (!g || !r || !r.N) return;
   g.moves = r.moves.slice(); g.net.internet = true; delete g.probe; ui.resume = null; ui.sheet = null;
-  joinAsNew(g, r.N, r.names, r.roster); openGame(g.gid);
+  if ((r.np || 2) > 2){ joinAsNew(g, r.N, r.names, r.roster); openGame(g.gid); return; }
+  g.names = Object.assign({}, r.names); applyN(g, r.N); openGame(g.gid);
+  toastNow('Connected', `You’re playing ${esc(g.names[r.hs])}. Caught up on ${plural(g.moves.length, 'move')}.`);
 }
 // ---------- incoming ----------
 function onText(text, via, time){
@@ -9462,7 +9496,7 @@ function handleR(g, m, via, time){
   const have = g.moves.length, was = G;
   const send = lines => { if (g.net.internet) NET.publish(g.gid, lines); if (via === 'sound' && g.net.sound && SND.started && g === G) chirp(lines.filter(l => l[0] !== 'S')); };
   if (m.n < have){ G = g; const lines = withSnap(fullSync(m.n)); G = was; send(lines); }
-  else if (m.n === 0 && have === 0){ G = g; const h = hello(); G = was; if (h) send([h]); }
+  else if (m.n === 0 && have === 0){ G = g; const hs = helloAll().concat(rosterLines(g)); G = was; if (hs.length) send(hs); }
   else if (m.n > have && Date.now() - (g.lastR || 0) > 30000){ g.lastR = Date.now(); G = g; const r = P.msgR(g); G = was; send([r]); }
 }
 function applyN(g, m){ g.x = m.x | 0; if (m.n > 2){ joinAsNew(g, m); return; }

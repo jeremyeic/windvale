@@ -342,7 +342,14 @@ def t_upgrade(browser):
     for _ in range(8): play_one(A, rng)
     bar(A); A.click('[data-act=menu]'); A.click('[data-act=upgrade]'); A.click('[data-act=upseat][data-s="A"]'); A.click('[data-act=upgo]')
     code = A.ev('() => window.__WV.G.gid')
-    join_code(B, 'Ben', code)
+    join_code(B, 'Ben', code, seat=False)
+    try: B.page.wait_for_selector('[data-act=joinnew]', timeout=20000); okj = True
+    except Exception: okj = False
+    labels = B.page.locator('[data-act=resumeas],[data-act=joinnew]').all_inner_texts()
+    check('upgrade: the second phone asks, offering the open seat under its own name', okj and any('Join as Ben' in l for l in labels) and any('Ana' in l for l in labels), labels)
+    if okj: B.click('[data-act=joinnew]')
+    B.page.wait_for_function('() => window.__WV.G && window.__WV.G.mySeat', timeout=15000)
+    A.page.wait_for_function('() => window.__WV.G.joined && window.__WV.G.names.B === "Ben"', timeout=15000)
     ok = wait_moves(B, A.moves(), 15); time.sleep(0.3)
     check('upgrade: second phone catches up on every move', ok and A.hash() == B.hash(), (A.moves(), B.moves()))
     check('upgrade: guest got the other seat', B.ev('() => window.__WV.G.mySeat') == 'B')
@@ -427,15 +434,58 @@ def t_relay(browser):
     check('relay: a reload on the same game in step', A.hash() == B.hash())
     # each move re-posts the snapshot, so a new device can resume by code even after the relay forgot
     B.ctx.close()
-    C = Phone(new_ctx(browser), 'C6'); join_code(C, 'Ben', code, seat=False)
-    # it asks which player you are, or (when the name tells it) just takes that seat
-    try: C.page.wait_for_function('() => document.querySelector("[data-act=resumeas][data-s=B]") || (window.__WV.G && window.__WV.G.mySeat === "B")', timeout=20000); ok = True
+    C = Phone(new_ctx(browser), 'C6'); join_code(C, 'Cyd', code, seat=False)
+    # it asks which player you are (a game under way never seats a phone by guessing)
+    try: C.page.wait_for_selector('[data-act=resumeas][data-s=B]', timeout=20000); ok = True
     except Exception: ok = False
-    if ok and C.visible('[data-act=resumeas][data-s=B]'): C.click('[data-act=resumeas][data-s=B]')
-    if ok: wait_moves(C, A.moves(), 10); time.sleep(0.6)
+    labels = C.page.locator('[data-act=resumeas],[data-act=joinnew]').all_inner_texts()
+    check('relay: after the relay forgot, a new device asks which player it is', ok and any('Ana' in l for l in labels) and any('Ben' in l for l in labels) and not C.page.locator('[data-act=joinnew]').count(), (labels, C.ev('() => window.__WV.G && [window.__WV.G.mySeat, window.__WV.G.role]')))
+    if ok: C.click('[data-act=resumeas][data-s=B]'); wait_moves(C, A.moves(), 10); time.sleep(0.6)
     check('relay: resume by code on a new device after the relay forgot', ok and C.hash() == A.hash() and C.moves() == A.moves(), (ok, C.moves(), A.moves(), C.hash(), A.hash(), C.ev('() => window.__WV.G && [window.__WV.G.mySeat, window.__WV.G.role]')))
+    check('relay: names unchanged after the resume', A.ev('() => window.__WV.G.names') == C.ev('() => window.__WV.G.names') == {'A': 'Ana', 'B': 'Ben'}, (A.ev('() => window.__WV.G.names'), C.ev('() => window.__WV.G.names')))
     check('relay: messages reached the relay as one game topic', topic.startswith('windvale-' + code + '-'), topic)
     no_errors('relay', A, C); A.ctx.close(); C.ctx.close()
+
+def t_seat(browser):
+    """Taking over a side of a two-player game under way on a new phone with another name: it asks which player it is,
+    keeps both names, and play goes on after the old phone closes; after the relay forgot the game too (local only).
+    A fresh invite still joins without asking."""
+    A = Phone(new_ctx(browser), 'A7'); B = Phone(new_ctx(browser), 'B7'); rng = random.Random(33)
+    code = host_online(A, 'Ana'); join_code(B, 'Ben', code)
+    check('seat: a fresh invite joins as the guest without asking', B.ev('() => window.__WV.G.mySeat') == 'B' and not B.visible('[data-act=resumeas]'))
+    A.page.wait_for_function('() => window.__WV.G.joined', timeout=15000)
+    ok = play_two(A, B, rng, 5, label='seat'); check('seat: first moves in step', ok)
+    names = lambda ph: ph.ev('() => window.__WV.G.names')
+    def ask(ph, name):
+        join_code(ph, name, code, seat=False)
+        ph.page.wait_for_selector('[data-act=resumeas][data-s=B]', timeout=20000)
+        return ph.page.locator('[data-act=resumeas],[data-act=joinnew]').all_inner_texts()
+    C = Phone(new_ctx(browser), 'C7'); labels = ask(C, 'Cyd')
+    check('seat: the picker names both players, no new seat', any('Ana' in l for l in labels) and any('Ben' in l for l in labels) and len(labels) == 2, labels)
+    time.sleep(0.8); C.shot('seat-picker')
+    C.click('[data-act=resumeas][data-s=A]')
+    C.page.wait_for_function('() => window.__WV.G.mySeat === "A"', timeout=10000)
+    wait_moves(C, A.moves()); time.sleep(0.6)
+    check('seat: the new phone is in step', C.hash() == A.hash(), (C.hash(), A.hash()))
+    check('seat: the new phone holds the host seat', C.ev('() => window.__WV.G.role') == 'host')
+    check('seat: names unchanged on every phone', names(A) == names(B) == names(C) == {'A': 'Ana', 'B': 'Ben'}, (names(A), names(B), names(C)))
+    errs = A.errors[:]; A.ctx.close()
+    ok = play_two(C, B, rng, 4, label='seat-new'); check('seat: the new phone and the guest play on', ok)
+    if not LIVE:
+        RELAY.clear()
+        D = Phone(new_ctx(browser), 'D7'); labels = ask(D, 'Dee')
+        check('seat: after the relay forgot, the picker still names both players', any('Ana' in l for l in labels) and any('Ben' in l for l in labels) and len(labels) == 2, labels)
+        D.click('[data-act=resumeas][data-s=B]')
+        D.page.wait_for_function('() => window.__WV.G.mySeat === "B"', timeout=10000)
+        wait_moves(D, C.moves()); time.sleep(0.6)
+        check('seat: that phone catches up on every move', D.hash() == C.hash() and D.moves() == C.moves(), (D.moves(), C.moves()))
+        errs += B.errors; B.ctx.close()
+        ok = play_two(C, D, rng, 4, label='seat-forgot'); check('seat: play goes on with two replacement phones', ok)
+        check('seat: names still unchanged', names(C) == names(D) == {'A': 'Ana', 'B': 'Ben'}, (names(C), names(D)))
+        no_errors('seat', C, D); D.ctx.close()
+    else: errs += B.errors; B.ctx.close(); no_errors('seat', C)
+    check('seat: no console errors on the old phones', not errs, errs[:5])
+    C.ctx.close()
 
 def t_reopen(pw):
     d = tempfile.mkdtemp(prefix='wv-persist-'); rng = random.Random(9)
@@ -706,7 +756,7 @@ def t_options(browser):
     no_errors('expansions online', ph, B); ph.ctx.close(); B.ctx.close()
 
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
-         ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('relay', lambda pw, b: t_relay(b)), ('reopen', lambda pw, b: t_reopen(pw)),
+         ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('relay', lambda pw, b: t_relay(b)), ('seat', lambda pw, b: t_seat(b)), ('reopen', lambda pw, b: t_reopen(pw)),
          ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
