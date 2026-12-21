@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Windvale">
-<meta name="build" content="20261220-1910-ba68d015">
+<meta name="build" content="20261220-1931-99366aa4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -9146,7 +9146,7 @@ function listenSheet(){
 function upVia(){ const v = ui.upVia || (NEAR.on ? 'nearby' : 'internet'); return (v === 'sound' || v === 'both') && !(SND.available() && !many()) ? 'internet' : v; }
 function upgradeSheet(){
   const snd = SND.available() && !many(), seatSel = ui.upSeat || 'A', via = upVia(), L = seats();
-  return `<h2>${many() ? 'Play on separate phones' : 'Play on two phones'}</h2><p class="sub">This phone becomes the host. ${many() ? 'The other phones join with the code, each picks their name' : 'The other phone joins'} and catches up on every move so far.</p>
+  return `<h2>${many() ? 'Play on separate phones' : 'Play on two phones'}</h2><p class="sub">${NEAR.on ? `This device becomes the host. ${many() ? 'The others join from their own devices, each picks their name' : 'The other device joins'} and catches up on every move so far.` : `This phone becomes the host. ${many() ? 'The other phones join with the code, each picks their name' : 'The other phone joins'} and catches up on every move so far.`}</p>
    <h3>Who is holding this phone?</h3><div class="seg" style="grid-template-columns:repeat(${Math.min(L.length, 3)},1fr)">${L.map(s => `<button data-act="upseat" data-s="${s}" class="${seatSel === s ? 'on' : ''}">${nm(s)}</button>`).join('')}</div>
    <h3>Connect by</h3><div class="seg" style="grid-template-columns:repeat(${(snd ? 3 : 1) + (NEAR.on ? 1 : 0)},1fr)">${NEAR.on ? `<button data-act="upvia" data-v="nearby" class="${via === 'nearby' ? 'on' : ''}">Nearby</button>` : ''}<button data-act="upvia" data-v="internet" class="${via === 'internet' ? 'on' : ''}">Internet</button>${snd ? `<button data-act="upvia" data-v="sound" class="${via === 'sound' ? 'on' : ''}">Sound</button><button data-act="upvia" data-v="both" class="${via === 'both' ? 'on' : ''}">Both</button>` : ''}</div>
    <div class="actions"><button class="btn main" data-act="upgo">Start hosting</button></div>`;
