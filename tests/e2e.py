@@ -46,7 +46,7 @@ INIT = """(() => { const R='http://127.0.0.1:%d'; window.__RELAY=R;
 })();""" % RELAY_PORT
 if LIVE: INIT = INIT.replace(" window.__RELAY=R;", "").replace("window.fetch=(u,o)=>of(typeof u==='string'?u.replace('https://ntfy.sh',R):u,o);", "")
 def _fake_ntfy(route, request):
-    """LIVE: turn alerts are caught here instead of reaching ntfy.sh (an https page can't reach the local mock)."""
+    """LIVE: turn alerts (to the relay's /alert) are caught here instead of reaching ntfy.sh (an https page can't reach the local mock)."""
     if request.method == 'POST':
         try: RELAY.alerts.append(json.loads(request.post_data or '{}'))
         except ValueError: pass
@@ -72,7 +72,7 @@ def new_ctx(browser, seen=True, **kw):
     if WEBKIT: ctx = browser.new_context(viewport=PHONE, device_scale_factor=3, is_mobile=True, has_touch=True, service_workers='block', **kw)
     else: ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, service_workers='block', permissions=['microphone', 'clipboard-read', 'clipboard-write'], **kw)
     ctx.add_init_script(INIT)
-    if LIVE: ctx.route('https://ntfy.sh/**', _fake_ntfy)
+    if LIVE: ctx.route('https://ntfy.sh/**', _fake_ntfy); ctx.route('https://game-relay.jeremyeichhorn.workers.dev/alert', _fake_ntfy)
     if seen: ctx.add_init_script("try{ if(!localStorage.getItem('windvale.prefs')) localStorage.setItem('windvale.prefs', JSON.stringify({seen:{primer:1}})); }catch(e){}")
     return ctx
 
