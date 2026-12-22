@@ -755,9 +755,232 @@ def t_options(browser):
     check('expansions online: plays in step', ok and ph.hash() == B.hash())
     no_errors('expansions online', ph, B); ph.ctx.close(); B.ctx.close()
 
+# ---- the table device: no seat, everything public, every way to place a tile ----
+def topic_lines(ph): return [l for m in RELAY.msgs.get(ph.ev('() => window.__WV.NET.topicOf(window.__WV.G.gid)'), []) for l in m['message'].split('\n')]
+def table_join(ph, code, wait=True):
+    ph.page.goto(URL); ph.page.wait_for_selector('[data-act=astable]'); ph.click('[data-act=astable]'); ph.page.fill('#jcode', code); ph.click('[data-act=joingo]')
+    if wait: ph.page.wait_for_function('() => window.__WV.G && window.__WV.G.hostSeat', timeout=20000)
+def same(phones, secs=15):
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        if len({(p.moves(), p.hash()) for p in phones}) == 1: return True
+        time.sleep(0.1)
+    return False
+def raw_move(ph, r=0.0):
+    """One move by the page's own act(), without the interface. Returns whether it was accepted."""
+    return ph.ev("""(q) => { const V=window.__WV; if (!V.canAct()) return false; const L=V.placementsNow().list; if (!L.length) return false; const c=L[Math.floor(q*L.length)], n=V.G.moves.length;
+      const o=V.E.meepleOptions(V.S,c.x,c.y,c.r); V.act({t:'place', x:c.x, y:c.y, r:c.r, f:o.length && q>.5 ? o[0] : -1}); return V.G.moves.length > n; }""", r)
+
+def t_table(browser):
+    RELAY.alerts.clear(); rng = random.Random(8)
+    A = Phone(new_ctx(browser), 'A8'); B = Phone(new_ctx(browser), 'B8'); C = Phone(new_ctx(browser), 'C8'); T = Phone(new_ctx(browser, seen=False), 'T8')
+    T.page.set_viewport_size({'width': 1180, 'height': 820})
+    A.page.goto(URL); A.page.fill('#myname', 'Jeremiah'); A.click('[data-act=nplay][data-n="3"]'); A.click('[data-act=hostnet]'); bar(A)
+    code = A.ev('() => window.__WV.G.gid')
+    table_join(T, code)
+    g = T.ev('() => { const G=window.__WV.G; return {n:G.n, x:G.x, table:G.table, seat:G.mySeat, wait:!!G.awaitSeat, names:G.names, start:window.__WV.S.placed[0].t === window.__WV.E.SPRING}; }')
+    check('table: learns the player count, the expansions and the host from the code', g['n'] == 3 and g['x'] == 15 and g['start'] and g['names']['A'] == 'Jeremia', g)      # an invite carries 7 letters of a name
+    check('table: has no seat and asks for none', g['table'] and not g['seat'] and not g['wait'] and not [l for l in topic_lines(T) if l[0] in 'HJ'], [l for l in topic_lines(T) if l[0] in 'HJ'])
+    check('table: a card for every player, no question about who this is', T.page.locator('.tchip').count() == 3 and not T.page.locator('#layer .scrim').count())
+    check('table: shows the code while seats are open', code in T.page.locator('.banners').inner_text())
+    join_code(B, 'Benedict', code); C.page.goto(URL); C.page.fill('#myname', 'Cy'); C.click('[data-act=joinnet]'); C.page.fill('#jcode', code); C.click('[data-act=joingo]')
+    C.page.wait_for_selector('[data-act=joinnew]', timeout=20000); C.click('[data-act=joinnew]'); C.page.wait_for_function('() => window.__WV.G.mySeat === "C"', timeout=15000)
+    for p in (A, B, C): bar(p)
+    try: T.page.wait_for_function('() => window.__WV.G.names.C === "Cy" && window.__WV.G.names.B.startsWith("Benedic")', timeout=10000); ok = True
+    except Exception: ok = False
+    check('table: learns the guests\' names, waits for nobody', ok and not T.page.locator('.banners .bar2').count(), T.ev('() => window.__WV.G.names'))
+    check('table: no alert goes out while everyone looks, and none is ever its own', not RELAY.alerts and not [l for l in topic_lines(T) if l[0] == 'A' and l[6] not in 'ABC'])
+    # a whole turn on the table through the interface, for the player to move; the phones follow quietly
+    f0 = A.ev('() => window.__flashes')
+    ok = play_one(T, rng); check('table: a turn played on it counts for the player to move', ok and same([A, B, C, T]) and A.ev('() => window.__WV.S.by') == 'A')
+    check('table: my own turn from the table does not flash or recap on my phone', A.ev('() => window.__flashes') == f0 and not A.visible('.recap'), A.ev('() => window.__flashes'))
+    check('table: it can take that move back', T.visible('[data-act=undo]'))
+    check('table: and by now has the whole name', T.ev('() => window.__WV.G.names.A') == 'Jeremiah' and C.ev('() => window.__WV.G.names.A') == 'Jeremiah', C.ev('() => window.__WV.G.names'))
+    raw_move(B); same([A, B, C, T])
+    check('table: but not a move made on a phone', not T.visible('[data-act=undo]') and not T.ev('() => window.__WV.canUndo()'))
+    raw_move(T); same([A, B, C, T]); T.click('[data-act=undo]'); T.click('[data-act=undook]')
+    check('table: its take-back reaches every phone, the same player is to move', same([A, B, C, T]) and C.ev('() => window.__WV.S.cur') == 'C')
+    check('table: no tips, coach or recap on it', not T.page.locator('.coach, .recap').count() and not T.ev('() => window.__WV.ui.toastQ.some(t => t.tip) || Object.keys(window.__WV.prefs.seen).length'), T.ev('() => window.__WV.prefs.seen'))
+    T.click('[data-act=menu]'); menu = T.page.locator('.sheet').inner_text()
+    check('table: its menu has no seat actions', not T.page.locator('[data-act=onephone],[data-act=takeover],[data-act=twophones],[data-act=askrematch],[data-act=rename],[data-p=flash]').count(), menu)
+    T.click('#layer [data-act=link]'); check('table: connection says it is the table', 'this device is the table' in T.page.locator('.sheet').inner_text() and not T.page.locator('[data-act=talert]').count()); bar(T)
+    # the next player gets an alert for a move made on the table
+    B.click('[data-act=link]'); B.click('[data-act=talert]'); bar(B)
+    T.page.wait_for_function('() => (window.__WV.G.alertIds || {}).B', timeout=10000)
+    B.ev('() => window.__hide(true)'); time.sleep(0.6); RELAY.alerts.clear()
+    for _ in range(9):
+        if T.ev('() => window.__WV.S.cur') == 'B': break
+        raw_move(T)
+    t0 = time.time()
+    while not RELAY.alerts and time.time() - t0 < 8: time.sleep(0.1)
+    check('table: sends the next player\'s turn alert', RELAY.alerts and 's=B' in RELAY.alerts[-1]['click'], RELAY.alerts)
+    B.ev('() => window.__hide(false)')
+    # a tile half placed on the phone: another device plays that turn; then something that changes nothing arrives
+    ph = {'A': A, 'B': B, 'C': C}
+    same([A, B, C, T]); me = ph[T.ev('() => window.__WV.S.cur')]; bar(me)
+    me.ev('() => { const V=window.__WV, c=[...V.placementsNow().cells.values()][0]; V.pickCell(c.x, c.y, null, -1); }')
+    other = next(p for p in (A, B, C) if p is not me); other.ev('() => { const V=window.__WV; V.NET.publish(V.G.gid, [V.P.msgA(V.G, V.G.mySeat, "zzzzzzz1")]); }')
+    try: me.page.wait_for_function('() => Object.values(window.__WV.G.alertIds || {}).includes("zzzzzzz1")', timeout=8000)
+    except Exception: pass
+    check('half-placed tile: stays when a message changes nothing in the game', me.ev('() => !!window.__WV.ui.pick') and me.visible('[data-act=placego]'))
+    me.click('[data-act=placego]'); time.sleep(0.1); raw_move(T, 0.3); same([A, B, C, T])
+    left = me.ev('() => { let n=0; window.__WV.W.scene.traverse(o => { if (o.isSprite && o.userData.f != null) n++; }); return [!!window.__WV.ui.pick, n]; }')
+    check('half-placed tile: goes when that turn is played on another device', left == [False, 0] and not me.visible('[data-act=commit]') and 'Waiting for' in me.page.locator('.dockmain').inner_text(), left)
+    # an old whole-game line can neither undo nor add moves on a device that is in the game
+    n = T.moves(); h = T.hash()
+    RELAY.add(T.ev('() => window.__WV.NET.topicOf(window.__WV.G.gid)'), 'S%sAf|Jeremiah|Old|Older|%s' % (code, '.'.join(T.ev('() => window.__WV.G.moves.slice(0, 2)'))))
+    RELAY.add(T.ev('() => window.__WV.NET.topicOf(window.__WV.G.gid)'), 'S%sAf|Jeremiah|Old|Older|%s' % (code, '.'.join(T.ev('() => window.__WV.G.moves.concat(["u", "u"])'))))
+    time.sleep(1.2); check('an old whole-game line changes nothing', all(p.moves() == n and p.hash() == h for p in (A, B, C, T)) and T.ev('() => window.__WV.G.names.B') != 'Old')
+    # a finished game, and the rematch: the table follows without taking a seat
+    for _ in range(400):
+        if T.ev('() => window.__WV.S.phase') == 'over': break
+        if not raw_move(T, rng.random()): time.sleep(0.1)
+    ok = same([A, B, C, T], 30); check('table: plays on to the end, every device agrees', ok and T.ev('() => window.__WV.S.phase') == 'over', [(p.moves(), p.hash()) for p in (A, B, C, T)])
+    try: T.page.wait_for_selector('.scrim [data-act=closeover]', timeout=20000); ok = True
+    except Exception: ok = False
+    check('table: the final result shows on it, without Rematch', ok and not T.page.locator('[data-act=rematch]').count()); T.shot('table-over')
+    B.page.wait_for_selector('.scrim [data-act=rematch]', timeout=20000); B.click('.scrim [data-act=rematch]'); time.sleep(0.4)
+    try: T.page.wait_for_function('(g) => window.__WV.G && window.__WV.G.gid !== g', arg=code, timeout=12000)
+    except Exception: pass
+    time.sleep(1)
+    g = T.ev('() => { const G=window.__WV.G; return [G.gid, G.table, G.mySeat, !!G.awaitSeat, G.n, G.x]; }')
+    check('table: follows the rematch as the table, with no seat', g == [B.ev('() => window.__WV.G.gid'), True, None, False, 3, 15] and not [l for l in topic_lines(T) if l[0] in 'H'], g)
+    # both others tap Rematch: they join that new game instead of starting more
+    for p in (A, C):
+        p.page.wait_for_selector('[data-act=invjoin]', timeout=10000); p.ev('() => document.querySelector("[data-act=rematch], [data-act=showover]") && window.__WV.ui.overSeen'); p.ev('() => { const b=document.querySelector(".scrim [data-act=rematch]"); if (b) b.click(); else document.querySelector("[data-act=invjoin]").click(); }')
+        try: p.page.wait_for_function('() => window.__WV.G.mySeat', timeout=15000)
+        except Exception: pass
+    check('rematch: tapping Rematch after someone else did joins theirs', len({p.ev('() => window.__WV.G.gid') for p in (A, B, C, T)}) == 1 and len({p.ev('() => window.__WV.G.mySeat') for p in (A, B, C)}) == 3, [p.ev('() => [window.__WV.G.gid, window.__WV.G.mySeat]') for p in (A, B, C)])
+    # the same device opens that game as a player instead: it asks who
+    T.click('[data-act=menu]'); T.click('[data-act=home]'); T.click('[data-act=joinnet]'); T.page.fill('#jcode', code); T.click('[data-act=joingo]')
+    try: T.page.wait_for_selector('[data-act=resumeas]', timeout=20000); ok = True
+    except Exception: ok = False
+    check('table: Join or resume with the same code asks which player this is', ok and T.page.locator('[data-act=resumeas]').count() == 3)
+    no_errors('table', A, B, C, T)
+    for p in (A, B, C, T): p.ctx.close()
+
+def t_seats(browser):
+    """Five seats: four guests join at the same moment on a slow connection while the host already plays; then the host's page is shut when one joins."""
+    names = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve']; ps = [Phone(new_ctx(browser), n) for n in names]; A = ps[0]
+    for p, n in zip(ps, names): p.page.goto(URL); p.page.fill('#myname', n)
+    A.click('[data-act=nplay][data-n="5"]'); A.click('[data-act=hostnet]'); bar(A); code = A.ev('() => window.__WV.G.gid')
+    T = Phone(new_ctx(browser), 'T9'); table_join(T, code)
+    RELAY.lag = 0.3
+    for p in ps[1:]:
+        p.click('[data-act=joinnet]'); p.page.fill('#jcode', code)
+        p.ev('() => { setTimeout(() => document.querySelector("[data-act=joingo]").click(), 700); window.__new = setInterval(() => { const b = document.querySelector("[data-act=joinnew]"); if (b) b.click(); if (window.__WV.G && window.__WV.G.mySeat) clearInterval(window.__new); }, 30); }')
+    raw_move(A); time.sleep(0.5); raw_move(T)
+    ok = True
+    for p in ps[1:]:
+        try: p.page.wait_for_function('() => window.__WV.G && window.__WV.G.mySeat', timeout=25000)
+        except Exception: ok = False
+    RELAY.lag = 0
+    seats = [p.ev('() => window.__WV.G && window.__WV.G.mySeat') for p in ps]
+    check('seats: four join at once while the host starts: everyone has a seat of their own', ok and sorted(map(str, seats)) == list('ABCDE'), seats)
+    want = {s: n for s, n in zip(seats, names)}
+    try:
+        for p in ps + [T]: p.page.wait_for_function('(w) => Object.keys(w).every(s => window.__WV.G.names[s] === w[s])', arg=want, timeout=12000)
+        ok = True
+    except Exception: ok = False
+    check('seats: every device, the table too, has every name on the right seat', ok, [p.ev('() => window.__WV.G.names') for p in ps + [T]])
+    ok = same(ps + [T], 20); check('seats: all in step, the early moves included', ok and A.moves() >= 2, [(p.moves(), p.hash()) for p in ps + [T]])
+    by = dict(zip(seats, ps))
+    for _ in range(6): raw_move(by[A.ev('() => window.__WV.S.cur')], 0.7); same(ps + [T])
+    check('seats: six more turns, each on its own phone', same(ps + [T]) and A.moves() >= 8, [p.moves() for p in ps + [T]])
+    X = Phone(new_ctx(browser), 'X9'); X.page.goto(URL); X.page.fill('#myname', 'Xan'); X.click('[data-act=joinnet]'); X.page.fill('#jcode', code); X.click('[data-act=joingo]')
+    X.page.wait_for_selector('[data-act=resumeas]', timeout=20000)
+    check('seats: a sixth phone is offered no new seat', X.page.locator('[data-act=resumeas]').count() == 5 and not X.page.locator('[data-act=joinnew]').count())
+    no_errors('seats', *ps, T, X)
+    for p in ps + [T, X]: p.ctx.close()
+    # the host is away when a guest asks for a seat, and the guest closes the game before the answer: it still gets one
+    A = Phone(new_ctx(browser), 'A9'); B = Phone(new_ctx(browser), 'B9'); C = Phone(new_ctx(browser), 'C9')
+    A.page.goto(URL); A.page.fill('#myname', 'Ana'); A.click('[data-act=nplay][data-n="3"]'); A.click('[data-act=hostnet]'); bar(A); code = A.ev('() => window.__WV.G.gid')
+    time.sleep(0.4); A.page.goto('about:blank')
+    B.page.goto(URL); B.page.fill('#myname', 'Ben'); B.click('[data-act=joinnet]'); B.page.fill('#jcode', code)
+    B.ev("() => { const f = window.fetch; window.fetch = (u, o) => o && o.method === 'POST' && /\\nH|^H/.test(o.body || '') ? Promise.reject(new Error('lost')) : f(u, o); }"); B.click('[data-act=joingo]')
+    B.page.wait_for_function('() => window.__WV.G && window.__WV.G.awaitSeat', timeout=15000); check('seats: a guest waits while the host is away', 'Joining' in B.page.locator('.dockmain').inner_text())
+    B.page.reload(); time.sleep(0.5); A.page.goto(URL)
+    try: B.page.wait_for_function('() => window.__WV.G.mySeat === "B"', timeout=15000); ok = True
+    except Exception: ok = False
+    check('seats: a request that never got out is sent again when the guest reopens', ok, B.ev('() => window.__WV.G && [window.__WV.G.awaitSeat, window.__WV.G.mySeat]'))
+    # a three-player pass-and-play game whose players never got names, moved to separate phones: newcomers get the unnamed seats
+    C.page.goto(URL); C.page.fill('#myname', 'Cy'); C.click('[data-act=nplay][data-n="3"]'); C.click('[data-act=local]'); bar(C); raw_move(C); bar(C); raw_move(C); bar(C)
+    C.click('[data-act=menu]'); C.click('[data-act=upgrade]'); C.click('[data-act=upgo]'); code = C.ev('() => window.__WV.G.gid')
+    B.page.goto(URL); bar(B); B.click('[data-act=menu]'); B.click('[data-act=home]'); B.click('[data-act=joinnet]'); B.page.fill('#jcode', code); B.click('[data-act=joingo]')
+    try: B.page.wait_for_selector('[data-act=joinnew]', timeout=20000); B.click('[data-act=joinnew]'); B.page.wait_for_function('() => window.__WV.G.mySeat === "B"', timeout=15000); ok = True
+    except Exception: ok = False
+    check('seats: unnamed seats of a one-phone game are open to newcomers', ok and same([B, C]), B.ev('() => window.__WV.G && [window.__WV.G.gid, window.__WV.G.mySeat]'))
+    no_errors('seats 2', A, B, C)
+    for p in (A, B, C): p.ctx.close()
+
+def t_calm(browser):
+    """Small things that used to be lost or jump: typed text, an open sheet's place, a double click, old notices, invites after leaving."""
+    A = Phone(new_ctx(browser), 'Aa'); B = Phone(new_ctx(browser), 'Ba')
+    A.page.goto(URL); A.page.fill('#myname', 'Ana'); A.page.click('summary:has-text("Options")'); A.click('[data-act=gfx][data-q=low]')
+    check('calm: a typed name survives a change of options', A.page.input_value('#myname') == 'Ana' and A.ev('() => document.querySelector("details.adv").open'))
+    top = A.ev('() => { const h=document.querySelector(".home"); h.scrollTop = 200; return h.scrollTop; }'); A.ev('() => document.querySelector("[data-act=xtog]").click()'); A.ev('() => document.querySelector("[data-act=xtog]").click()')
+    check('calm: the home page keeps its place', top > 0 and A.ev('() => document.querySelector(".home").scrollTop') == top, top)
+    A.click('[data-act=hostnet]'); bar(A); code = A.ev('() => window.__WV.G.gid'); join_code(B, 'Ben', code); A.page.wait_for_function('() => window.__WV.G.joined'); bar(A); bar(B)
+    B.click('[data-act=rules]'); time.sleep(0.4)
+    s0 = B.ev('() => { const d=[...document.querySelectorAll(".sheet details")]; d[1].open = true; d[2].open = true; const s=document.querySelector(".sheet"); s.scrollTop = 260; return s.scrollTop; }')
+    raw_move(A); same([A, B]); time.sleep(0.2)
+    r = B.ev('() => { const s=document.querySelector(".sheet"); return s && [s.scrollTop, [...s.querySelectorAll("details")].filter(d => d.open).length >= 3, document.querySelector(".scrim").classList.contains("still")]; }')
+    check('calm: a move arriving leaves the open rules where they were', r and abs(r[0] - s0) < 2 and r[1] and r[2], (s0, r)); bar(B)
+    # a double click on “Place it here” must not skip the choice of a wanderer
+    B.ev('() => { const V=window.__WV, c=V.placementsNow().list.find(c => V.E.meepleOptions(V.S, c.x, c.y, c.r).length); V.pickCell(c.x, c.y, c.r, -1); }'); n = B.moves()
+    B.page.locator('[data-act=placego]').dblclick(); time.sleep(0.2)
+    check('calm: a double click on Place stops at the wanderer choice', B.moves() == n and B.visible('[data-act=commit]')); time.sleep(0.5)
+    B.click('[data-act=commit]'); check('calm: and then it can be placed', B.moves() == n + 1); same([A, B])
+    # one phone for a while, then two again: reopening the game later shows no old notices about it
+    A.click('[data-act=menu]'); A.click('[data-act=onephone]'); B.page.wait_for_function('() => window.__WV.G.oneSeat'); bar(A)
+    A.click('[data-act=menu]'); A.click('[data-act=twophones]'); B.page.wait_for_function('() => !window.__WV.G.oneSeat'); bar(A)
+    B.page.reload(); seen = set(); t0 = time.time()
+    while time.time() - t0 < 4: seen |= set(B.page.locator('.toast').all_inner_texts()); time.sleep(0.1)
+    check('calm: reopening shows no old “watching” notices', not any('Watching' in s or 'Two phones' in s for s in seen), seen)
+    # both devices of one player at the same instant: one move counts, everywhere the same, and the loser says so
+    B2 = Phone(new_ctx(browser), 'B2'); join_code(B2, 'Ben', code, seat=False); B2.page.wait_for_selector('[data-act=resumeas][data-s=B]', timeout=20000); B2.click('[data-act=resumeas][data-s=B]'); same([A, B, B2])
+    told = []
+    while A.ev('() => !!window.__WV.S.bk'): raw_move(A) or raw_move(B); same([A, B, B2])       # past the brook, where a tile has many spots
+    for k in range(4):
+        same([A, B, B2])
+        if A.ev('() => window.__WV.S.cur') == 'A': raw_move(A, 0.2 * k); same([A, B, B2])
+        time.sleep(0.6); RELAY.lag = 0.3; B.ev('() => { window.__WV.ui.quietUntil = 0; }'); B2.ev('() => { window.__WV.ui.quietUntil = 0; }')
+        for p, q in ((B, 0.05 + 0.2 * k), (B2, 0.95 - 0.2 * k)): p.ev("""(q) => { const V=window.__WV; setTimeout(() => { if (!V.canAct()) return; const L=V.placementsNow().list, c=L[Math.floor(q*L.length)]; V.act({t:'place', x:c.x, y:c.y, r:c.r, f:-1}); }, 250); }""", q)
+        time.sleep(1.6); RELAY.lag = 0; told.append([p.ev('() => { const n=window.__WV.ui.toastQ.filter(t => t.t === "Already played").length; window.__WV.ui.toastQ.length = 0; return n; }') for p in (A, B, B2)])
+    ok = same([A, B, B2]); gh = [p.ev("""() => { const V=window.__WV, my=V.canAct() && V.S.phase === 'play', want=my ? [...V.placementsNow().cells.keys()].sort().join(' ') : ''; const got=[]; V.W.scene.traverse(o => { if (o.userData.cell) got.push(o.userData.cell.x + ',' + o.userData.cell.y); }); return want === got.sort().join(' '); }""") for p in (A, B, B2)]
+    check('conflict: two devices of one player at once: the same game everywhere, the right squares glow', ok and all(gh) and not any(p.ev('() => window.__WV.G.warn') for p in (A, B, B2)), ([(p.moves(), p.hash()) for p in (A, B, B2)], gh))
+    check('conflict: the device whose move went says so, the others say nothing', any(sum(t) for t in told) and all(t[0] == 0 and sum(t) <= 1 for t in told), told)
+    # three players tap Rematch at the same instant: one new game, a seat each
+    ps = [Phone(new_ctx(browser), 'R%d' % i) for i in range(3)]; H = ps[0]
+    for p, n in zip(ps, ('Ana', 'Ben', 'Cy')): p.page.goto(URL); p.page.fill('#myname', n)
+    H.click('[data-act=nplay][data-n="3"]'); H.click('[data-act=hostnet]'); bar(H); code3 = H.ev('() => window.__WV.G.gid')
+    for p in ps[1:]:
+        p.click('[data-act=joinnet]'); p.page.fill('#jcode', code3); p.click('[data-act=joingo]')
+        p.page.wait_for_function('() => { const b=document.querySelector("[data-act=joinnew]"); if (b) b.click(); return window.__WV.G && window.__WV.G.mySeat; }', timeout=20000)
+    for p in ps: raw_move(p, 0.3); same(ps)
+    for p in ps: bar(p); p.click('[data-act=menu]'); p.click('#layer [data-act=askrematch]')
+    for p in ps: p.ev('() => { setTimeout(() => document.querySelector("[data-act=confirmok]").click(), 400); }')
+    t0 = time.time(); gs = []
+    while time.time() - t0 < 25:
+        gs = [p.ev('() => window.__WV.G && [window.__WV.G.gid, window.__WV.G.mySeat]') for p in ps]
+        if all(gs) and len({g[0] for g in gs}) == 1 and gs[0][0] != code3 and len({g[1] for g in gs}) == 3 and None not in [g[1] for g in gs]: break
+        time.sleep(0.2)
+    check('rematch: three tap it at the same instant: one new game, a seat each', len({g[0] for g in gs}) == 1 and gs[0][0] != code3 and sorted(str(g[1]) for g in gs) == ['A', 'B', 'C'], gs)
+    for p in ps: bar(p)
+    for _ in range(4): any(raw_move(p, 0.2) for p in ps); same(ps)
+    check('rematch: and it plays', same(ps) and H.moves() >= 3, [p.moves() for p in ps]); no_errors('rematch', *ps)
+    for p in ps: p.ctx.close()
+    # leaving while a code is being looked up: nothing from it turns up in the next game
+    B.click('[data-act=menu]'); B.click('[data-act=home]')
+    B.click('[data-act=joinnet]'); B.page.fill('#jcode', 'aaaa1'); B.click('[data-act=joingo]'); B.click('[data-act=joincancel]')
+    check('calm: a cancelled code leaves nothing behind', B.ev('() => !window.__WV.G && !window.__WV.games.aaaa1'))
+    no_errors('calm', A, B, B2)
+    for p in (A, B, B2): p.ctx.close()
+
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
          ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('relay', lambda pw, b: t_relay(b)), ('seat', lambda pw, b: t_seat(b)), ('reopen', lambda pw, b: t_reopen(pw)),
-         ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+         ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)),
+         ('table', lambda pw, b: t_table(b)), ('seats', lambda pw, b: t_seats(b)), ('calm', lambda pw, b: t_calm(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
     for name, fn in TESTS:

@@ -33,6 +33,10 @@ wheel comes off, a horse bolts or a donkey refuses to budge), and the island hid
 - **Resume with the code:** on any phone or computer, *Join or resume* with the game's code rebuilds the game from the
   relay and asks which player you are (if it can't tell). This also moves a pass-and-play game to another device:
   menu → *Continue on another device*.
+- **A table device:** any extra tablet, computer or phone can show the game: *Use this device as the table*, then the game's
+  code. It takes no seat. It shows the island with a big card for every player, and since nothing in Windvale is secret, the
+  player to move can place the tile there or on their own phone, whichever is handier. If two devices play the same turn, the
+  first one counts, everywhere.
 - **Two phones by sound** (two-player games): *Host by sound* / *Join by sound*. Moves are sent as short chirps from speaker to
   microphone using [ggwave](https://github.com/ggerganov/ggwave). No internet needed. Ultrasonic by default
   (near-silent); audible modes if ultrasonic misses. A small ↻ button re-chirps the last move.
@@ -53,6 +57,9 @@ wheel comes off, a horse bolts or a donkey refuses to budge), and the island hid
 Every phone builds the same game from a seed derived from the game code, then replays the same short move codes.
 Each move message (at most 16 characters) carries the game code, the move number and a checksum of the resulting
 state. Online, a phone also posts a compact snapshot of the whole move list so a newcomer can rebuild the game.
+Every device reads one log of messages in the same order, and the first move in it that fits counts (the SYNC block,
+shared with the other games; its header explains the rest, such as moving a game between online and nearby play). The
+snapshot only ever tells who plays, or fills in for a log the relay has forgotten; it never replaces moves.
 
 The relay (https://game-relay.jeremyeichhorn.workers.dev) keeps a game's moves for 30 days after its last one, with no
 daily limit. Turn alerts still go through ntfy.sh, which allows about 250 a day per network. After a longer break, the
@@ -65,4 +72,4 @@ sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 buil
 files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
 simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
 
-Build: 20261221-1251-e38d02fb
+Build: 20261221-1847-5de05d56
