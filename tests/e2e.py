@@ -1031,6 +1031,13 @@ def t_app_delete(browser):
     ph.ev(f'() => window.__openSaved("{local}")'); ph.page.wait_for_function('() => !window.__WV.ui.home'); ok = ph.ev(f'() => window.__deleteSaved("{local}")'); time.sleep(0.5)
     check('app: deleting the open game (one device) goes home first', ok is True and ph.ev('() => window.__WV.ui.home && !window.__WV.G && Object.keys(window.__WV.games).length === 0') and ph.page.locator('[data-act=gdel]').count() == 0 and ph.ev('() => localStorage.getItem("windvale.games")') == '{}')
     check('app: and the list is empty', ids(sent(ph, 'ongoing')[-1]) == [])
+    # a nearby game open on the page, its log switched once (a version other than the first): home first, so it closes with that version
+    ph.click('[data-act=hostnear]'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home'); gid = ph.ev('() => window.__WV.G.gid'); ph.ev('() => window.__WV.goHome()')
+    ph.ev(f'() => {{ window.__WV.games["{gid}"].ver = "000002"; window.__openSaved("{gid}"); }}'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home'); n = len(sent(ph))
+    ok = ph.ev(f'() => window.__deleteSaved("{gid}")'); time.sleep(0.5); closes = [m[1] for m in sent(ph)[n:] if m[0] == 'nearby' and m[1].get('op') == 'close']
+    st = ph.ev(f'() => (g => [g in JSON.parse(localStorage.getItem("windvale.games")), JSON.parse(localStorage.getItem("near.gids") || "[]").includes(g), JSON.parse(localStorage.getItem("near.hosts") || "[]").includes(g)])("{gid}")')
+    check('app: deleting the open nearby game goes home, and it and its marks go', ok is True and ph.ev('() => window.__WV.ui.home && !window.__WV.G && Object.keys(window.__WV.games).length === 0') and st == [False, False, False], (ok, st))
+    check('app: and it leaves the nearby game first, with its own version', len(closes) == 1 and closes[0].get('gid') == gid and closes[0].get('ver') == '000002', sent(ph)[n:])
     ph.click('[data-act=local]'); ph.page.wait_for_function('() => !window.__WV.ui.home'); ph.ev('() => window.__WV.goHome()'); ph.click('[data-act=gdel]'); ph.click('[data-act=confirmok]'); time.sleep(0.5)
     check('app: the ✕ in Your games deletes as before', ph.ev('() => Object.keys(window.__WV.games).length') == 0 and ids(sent(ph, 'ongoing')[-1]) == [])
     check('app: no console errors', not app_errors(ph), app_errors(ph)[:5]); ctx.close()

@@ -10122,8 +10122,9 @@ function forgetGame(gid, draw = true){
   if (G && G.gid === gid) goHome(); else { LS.set('games', games); if (draw) render(); }
   if (NEAR.on) NEAR.keep(x => x !== gid);
 }
-// The app deletes one (its home page has asked, naming it): as the ✕ in Your games does.
-window.__deleteSaved = id => { if (!isSaved(id)) return false; forgetGame(id); return true; };
+// The app deletes one (its home page has asked, naming it): as the ✕ in Your games does. Open here, home first, while the game is
+// still saved (a nearby game's close then says which version of its log it leaves).
+window.__deleteSaved = id => { if (!isSaved(id)) return false; if (G && G.gid === id && !ui.home) goHome(); forgetGame(id); return true; };
 // ---------- local moves ----------
 function act(a){
   if (isTable() && !tableMay(a)) return;
