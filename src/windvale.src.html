@@ -10446,7 +10446,23 @@ function nearListHTML(){
 // ---------- events ----------
 function openSheet(s){ ui.sheet = s; renderLayer(); }
 function closeSheet(){ ui.sheet = null; renderLayer(); }
-function saveName(){ const el = $('#myname'); if (el){ myName = P.cleanName(el.value); LS.set('name', myName); } const e2 = $('#name2'); if (e2) LS.set('name2', P.cleanName(e2.value) || 'Player 2'); }
+function saveName(){ const el = $('#myname'); if (el){ const was = myName; myName = P.cleanName(el.value); LS.set('name', myName); if (myName !== was) nameToApp(); } const e2 = $('#name2'); if (e2) LS.set('name2', P.cleanName(e2.value) || 'Player 2'); }
+// Pocket Table's one name for every game (games-ios/docs/LAYOUT.md section 6). Once the player has set one there,
+// window.__appPlayer.name is the name here too: cleaned as the name box cleans it, saved as this game's own, and followed when an
+// appplayer event says it changed (not while the player is typing in the box; games already started keep their names). A name
+// saved from the box here goes to the app ({op:'name'}; the other player's name on one device doesn't), and a name saved here
+// goes to it once at start while it has none. The website has no app: nothing changes there.
+const appBridge = () => window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;
+const appName = () => { const p = window.__appPlayer; return p && typeof p.name === 'string' ? P.cleanName(p.name) : ''; };
+let nameSent = null;
+function nameToApp(){ if (!myName || !appBridge()) return; nameSent = myName; try { appBridge().postMessage({op:'name', name:myName}); } catch (e){} }
+function takeAppName(){
+  const n = appName(), el = $('#myname');
+  if (!n || n === myName || n === nameSent || (el && document.activeElement === el)) return false;
+  nameSent = null; myName = n; LS.set('name', n); if (el) el.value = n; return true;
+}
+if (!takeAppName() && !(window.__appPlayer || {}).name && myName) nameToApp();
+addEventListener('appplayer', () => { if (takeAppName() && ui.sheet) renderLayer(); });
 const hasty = () => !!(ui.pick && ui.pick.at && Date.now() - ui.pick.at < 400);      // the second tap of a double tap on “Place it here”
 function browseNear(){ ui.nearBox = true; NEAR.browse(() => { const el = $('#nearlist'); if (el) el.innerHTML = nearListHTML(); }); }
 // Join a game by its code: as a player, or as the table (a device with no seat).

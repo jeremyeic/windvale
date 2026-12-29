@@ -997,10 +997,12 @@ WATCH = """(() => { const F = window.__did = {set: [], ws: 0, fetch: 0, xhr: 0, 
   if (navigator.serviceWorker){ const r = navigator.serviceWorker.register.bind(navigator.serviceWorker); navigator.serviceWorker.register = (...a) => { F.sw++; return r(...a); }; } })();"""
 DUMP = "() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])))"
 STOPPED = ('appdelete:', 'applist:')          # how ?appdelete and ?applist stop the page, on purpose
-def app_ctx(browser, audio=None, app=True):
+def app_ctx(browser, audio=None, app=True, player=None, saved=None):
     ctx = new_ctx(browser)
+    if saved is not None: ctx.add_init_script("if(!localStorage.getItem('windvale.name')) localStorage.setItem('windvale.name', %s)" % json.dumps(json.dumps(saved)))
     if app: ctx.add_init_script(APP)
     if audio is not None: ctx.add_init_script('window.__appAudio=' + json.dumps(audio))
+    if player is not None: ctx.add_init_script('window.__appPlayer=' + json.dumps(player))
     ctx.add_init_script(WATCH); return ctx
 def app_phone(ctx, q='', name='app', ready=True):
     ph = Phone(ctx, name) if not ctx.pages else None
@@ -1081,11 +1083,47 @@ def t_app_sound(browser):
     check('sound: app effects off, the tones sounding stop at once', did(ph)['hushed'] - h == 6, did(ph)); check('sound: and no more start', score(ph) == 0)
     check('sound: no console errors', not app_errors(ph), app_errors(ph)[:5]); ctx.close()
 
+def t_app_name(browser):
+    """Pocket Table's one name for every game (LAYOUT.md section 6)."""
+    names = lambda ph: [m[1]['name'] for m in sent(ph, 'name')]
+    saved = lambda ph: ph.ev('() => JSON.parse(localStorage.getItem("windvale.name") || "null")')
+    box = lambda ph: ph.page.input_value('#myname')
+    gnames = lambda ph: ph.ev('() => Object.values(window.__WV.G.names)')
+    def tell(ph, name): ph.ev('(n) => { window.__appPlayer = {name: n}; dispatchEvent(new Event("appplayer")); }', name); time.sleep(0.15)
+    def local(ph): ph.click('[data-act=local]'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home')
+    ctx = app_ctx(browser, player={'name': 'Jeremy Long!'}, saved='Old'); ph = app_phone(ctx, '', 'name')
+    check('name: the app’s name is the name here, cleaned and shortened as the box does, and saved', box(ph) == 'Jeremy L' and saved(ph) == 'Jeremy L', (box(ph), saved(ph)))
+    check('name: and nothing is told back at start', names(ph) == [], names(ph))
+    local(ph); gid = ph.ev('() => window.__WV.G.gid'); check('name: a new game uses it', 'Jeremy L' in gnames(ph), gnames(ph)); ph.ev('() => window.__WV.goHome()')
+    tell(ph, 'Ana'); check('name: appplayer: the box and the saved name follow', box(ph) == 'Ana' and saved(ph) == 'Ana', (box(ph), saved(ph)))
+    check('name: and the game already started keeps its names', 'Jeremy L' in ph.ev(f'() => Object.values(window.__WV.games["{gid}"].names)'), ph.ev(f'() => window.__WV.games["{gid}"].names'))
+    check('name: and nothing is told back', names(ph) == [], names(ph))
+    ph.page.fill('#myname', 'Bea!x'); tell(ph, 'Zed'); check('name: an app name is not taken while the player is typing in the box', box(ph) == 'Bea!x', box(ph))
+    ph.ev('() => { const e = document.getElementById("name2"); if (e) e.value = "Cal"; }')        # the other player's name box (it may be folded away)
+    local(ph); check('name: a name saved from the box tells the app once, cleaned', names(ph) == ['Beax'] and saved(ph) == 'Beax' and 'Beax' in gnames(ph), (names(ph), gnames(ph))); ph.ev('() => window.__WV.goHome()')
+    ph.ev('() => { const e = document.getElementById("name2"); if (e) e.value = "Dov"; }')        # the other player's name box (it may be folded away)
+    local(ph); check('name: the other player’s name on one device is not the app’s', names(ph) == ['Beax'] and ph.ev('() => JSON.parse(localStorage.getItem("windvale.name2"))') == 'Dov', names(ph)); ph.ev('() => window.__WV.goHome()')
+    ph.ev('() => document.activeElement && document.activeElement.blur()'); tell(ph, 'Zed'); check('name: an app name is taken once the player is not typing', box(ph) == 'Zed' and saved(ph) == 'Zed' and names(ph) == ['Beax'], (box(ph), names(ph)))
+    ph.click('[data-act=hostnear]'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home')
+    check('name: hosting uses the app’s name', ph.ev('() => window.__WV.G.names[window.__WV.G.mySeat]') == 'Zed', gnames(ph))
+    check('name: no console errors', not app_errors(ph), app_errors(ph)[:5]); ctx.close()
+    ctx = app_ctx(browser, player={'name': ''}, saved='Cyd'); ph = app_phone(ctx, '', 'name')
+    check('name: the app has none: the saved name is told once at start', names(ph) == ['Cyd'] and box(ph) == 'Cyd', names(ph))
+    for q in ('?applist=1', '?appdelete=zzzzz'):
+        x = app_phone(ctx, q, 'name', ready=False); time.sleep(0.8); check(f'name: not in {q} loads', names(x) == [] and x.ev('() => window.__did.set') == [], (names(x), x.ev('() => window.__did.set'))); x.page.close()
+    ctx.close()
+    ctx = app_ctx(browser, player={'name': 'Eve'}, saved='Cyd'); ph = app_phone(ctx, '?applist=1', 'name', ready=False); time.sleep(0.8)
+    check('name: ?applist=1 doesn’t take the app’s name either', saved(ph) == 'Cyd' and ph.ev('() => window.__did.set') == [], ph.ev('() => window.__did.set'))
+    x = app_phone(ctx, '?appdelete=zzzzz', 'name', ready=False); time.sleep(0.8); check('name: nor does ?appdelete', saved(x) == 'Cyd' and x.ev('() => window.__did.set') == [], x.ev('() => window.__did.set')); ctx.close()
+    ctx = app_ctx(browser, player={'name': ''}); ph = app_phone(ctx, '', 'name'); time.sleep(0.3); check('name: no name anywhere: nothing is told', names(ph) == [], names(ph)); ctx.close()
+    ctx = app_ctx(browser, app=False, saved='Dee'); ph = app_phone(ctx, '', 'web'); check('website: the saved name shows as before', box(ph) == 'Dee')
+    ph.page.fill('#myname', 'Fay'); local(ph); check('website: the name box works as before', 'Fay' in gnames(ph) and saved(ph) == 'Fay', gnames(ph)); ctx.close()
+
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
          ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('relay', lambda pw, b: t_relay(b)), ('seat', lambda pw, b: t_seat(b)), ('reopen', lambda pw, b: t_reopen(pw)),
          ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)),
          ('table', lambda pw, b: t_table(b)), ('seats', lambda pw, b: t_seats(b)), ('calm', lambda pw, b: t_calm(b)),
-         ('app_delete', lambda pw, b: t_app_delete(b)), ('app_appdelete', lambda pw, b: t_app_appdelete(b)), ('app_sound', lambda pw, b: t_app_sound(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+         ('app_delete', lambda pw, b: t_app_delete(b)), ('app_appdelete', lambda pw, b: t_app_appdelete(b)), ('app_sound', lambda pw, b: t_app_sound(b)), ('app_name', lambda pw, b: t_app_name(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
     for name, fn in TESTS:
