@@ -977,10 +977,108 @@ def t_calm(browser):
     no_errors('calm', A, B, B2)
     for p in (A, B, B2): p.ctx.close()
 
+# ---------------- Pocket Table: deleting from its home page, and its own sound settings (games-ios/docs/LAYOUT.md sections 4 and 5) ----------------
+# The app's bridges, standing in: they only keep what the page sends, in window.__sent.
+APP = """(() => { window.__sent = []; const h = n => ({postMessage: m => { try { window.__sent.push([n, JSON.parse(JSON.stringify(m))]); } catch (_) {} }});
+  window.webkit = {messageHandlers: {app: h('app'), nearby: h('nearby')}}; })();"""
+# Counts what a page does that ?applist / ?appdelete must not: storage writes (by key), connections, sound, WebGL, frames, a service
+# worker; and the tones the sound effects make (oscillators made, and those stopped early with stop()).
+WATCH = """(() => { const F = window.__did = {set: [], ws: 0, fetch: 0, xhr: 0, audio: 0, gl: 0, raf: 0, sw: 0, osc: 0, hushed: 0}, SP = Storage.prototype;
+  const si = SP.setItem, ri = SP.removeItem, cl = SP.clear;
+  SP.setItem = function(k, v){ F.set.push(k); return si.call(this, k, v); }; SP.removeItem = function(k){ F.set.push('-' + k); return ri.call(this, k); }; SP.clear = function(){ F.set.push('*'); return cl.call(this); };
+  const WS = window.WebSocket; window.WebSocket = function(...a){ F.ws++; return new WS(...a); };
+  const fe = window.fetch; window.fetch = function(...a){ F.fetch++; return fe.apply(this, a); };
+  const xo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function(...a){ F.xhr++; return xo.apply(this, a); };
+  const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(...a){ super(...a); F.audio++; } };
+  const co = BaseAudioContext.prototype.createOscillator; BaseAudioContext.prototype.createOscillator = function(...a){ F.osc++; return co.apply(this, a); };
+  const os = OscillatorNode.prototype.stop; OscillatorNode.prototype.stop = function(...a){ if (!a.length) F.hushed++; return os.apply(this, a); };
+  const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, ...a){ if (/webgl/.test(t)) F.gl++; return gc.call(this, t, ...a); };
+  const ra = window.requestAnimationFrame; window.requestAnimationFrame = function(f){ F.raf++; return ra.call(window, f); };
+  if (navigator.serviceWorker){ const r = navigator.serviceWorker.register.bind(navigator.serviceWorker); navigator.serviceWorker.register = (...a) => { F.sw++; return r(...a); }; } })();"""
+DUMP = "() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])))"
+STOPPED = ('appdelete:', 'applist:')          # how ?appdelete and ?applist stop the page, on purpose
+def app_ctx(browser, audio=None, app=True):
+    ctx = new_ctx(browser)
+    if app: ctx.add_init_script(APP)
+    if audio is not None: ctx.add_init_script('window.__appAudio=' + json.dumps(audio))
+    ctx.add_init_script(WATCH); return ctx
+def app_phone(ctx, q='', name='app', ready=True):
+    ph = Phone(ctx, name) if not ctx.pages else None
+    if ph is None:                                    # another page of the same device (same storage), in a new tab
+        ph = Phone.__new__(Phone); ph.ctx, ph.name, ph.errors, ph.page = ctx, name, [], ctx.new_page()
+        ph.page.on('console', lambda m: m.type == 'error' and not NOISE.search(m.text) and ph.errors.append(m.text)); ph.page.on('pageerror', lambda e: ph.errors.append('pageerror: ' + str(e)))
+    ph.page.goto(URL + q)
+    if ready: ph.page.wait_for_function('() => window.__WV && window.__WV.W.ready', timeout=15000)
+    return ph
+def app_errors(ph): return [e for e in ph.errors if not any(x in e for x in STOPPED)]
+def sent(ph, op=None): return [m for m in ph.ev('() => window.__sent || []') if op is None or (m[1] or {}).get('op') == op]
+def ids(m): return sorted(e['id'] for e in m[1]['list'])
+def two_games(ph):
+    """A game on one device and one hosted nearby, each left for the home screen: their codes."""
+    ph.page.fill('#myname', 'Ana'); ph.click('[data-act=local]'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home'); local = ph.ev('() => window.__WV.G.gid'); ph.ev('() => window.__WV.goHome()')
+    ph.click('[data-act=hostnear]'); ph.page.wait_for_function('() => window.__WV.G && !window.__WV.ui.home'); near = ph.ev('() => window.__WV.G.gid'); ph.ev('() => window.__WV.goHome()')
+    return local, near
+def t_app_delete(browser):
+    ctx = app_ctx(browser); ph = app_phone(ctx); local, near = two_games(ph); time.sleep(0.4)
+    check('app: a game on one device and one hosted nearby saved', ph.ev('() => Object.keys(window.__WV.games).length') == 2 and ph.ev(f'() => JSON.parse(localStorage.getItem("near.gids")).includes("{near}")'))
+    og = sent(ph, 'ongoing'); check('app: every list it tells says it can delete', og and all(m[1].get('canDelete') is True for m in og), og[-1:]); check('app: the last list has both', og and ids(og[-1]) == sorted([local, near]), og[-1:])
+    check('app: an unknown code is not deleted', ph.ev('() => window.__deleteSaved("zzzzz")') is False and ph.ev('() => window.__deleteSaved("__proto__")') is False and ph.ev('() => Object.keys(window.__WV.games).length') == 2)
+    n = len(og); ok = ph.ev(f'() => window.__deleteSaved("{near}")'); time.sleep(0.5); og = sent(ph, 'ongoing')
+    st = ph.ev(f'() => (g => [g in JSON.parse(localStorage.getItem("windvale.games")), JSON.parse(localStorage.getItem("near.gids") || "[]").includes(g), JSON.parse(localStorage.getItem("near.hosts") || "[]").includes(g)])("{near}")')
+    check('app: __deleteSaved deletes a game hosted nearby, and its nearby marks', ok is True and ph.ev(f'() => !("{near}" in window.__WV.games)') and st == [False, False, False], (ok, st))
+    check('app: and tells the new list once', len(og) == n + 1 and ids(og[-1]) == [local] and og[-1][1].get('canDelete') is True, og[n:])
+    check('app: the home screen lists what is left', ph.page.locator('[data-act=gdel]').count() == 1)
+    ph.ev(f'() => window.__openSaved("{local}")'); ph.page.wait_for_function('() => !window.__WV.ui.home'); ok = ph.ev(f'() => window.__deleteSaved("{local}")'); time.sleep(0.5)
+    check('app: deleting the open game (one device) goes home first', ok is True and ph.ev('() => window.__WV.ui.home && !window.__WV.G && Object.keys(window.__WV.games).length === 0') and ph.page.locator('[data-act=gdel]').count() == 0 and ph.ev('() => localStorage.getItem("windvale.games")') == '{}')
+    check('app: and the list is empty', ids(sent(ph, 'ongoing')[-1]) == [])
+    ph.click('[data-act=local]'); ph.page.wait_for_function('() => !window.__WV.ui.home'); ph.ev('() => window.__WV.goHome()'); ph.click('[data-act=gdel]'); ph.click('[data-act=confirmok]'); time.sleep(0.5)
+    check('app: the ✕ in Your games deletes as before', ph.ev('() => Object.keys(window.__WV.games).length') == 0 and ids(sent(ph, 'ongoing')[-1]) == [])
+    check('app: no console errors', not app_errors(ph), app_errors(ph)[:5]); ctx.close()
+def t_app_appdelete(browser):
+    ctx = app_ctx(browser); ph = app_phone(ctx); local, near = two_games(ph)
+    ph.click('[data-act=local]'); ph.page.wait_for_function('() => !window.__WV.ui.home'); other = ph.ev('() => window.__WV.G.gid'); ph.ev('() => window.__WV.goHome()'); time.sleep(0.4); ph.page.close()
+    q = app_phone(ctx, '?applist=1', 'applist', ready=False); time.sleep(1); before = json.loads(q.ev(DUMP)); did = q.ev('() => window.__did'); og = sent(q, 'ongoing')
+    check('?applist=1 still writes nothing and connects to nothing', did['set'] == [] and not any(did[k] for k in ('ws', 'fetch', 'xhr', 'audio', 'gl', 'sw')), did)
+    check('?applist=1 tells the list once, and that it can delete', len(og) == 1 and og[0][1].get('canDelete') is True and ids(og[0]) == sorted([local, near, other]) and len(sent(q)) == 1, sent(q)); q.page.close()
+    keys = ('windvale.games', 'near.gids', 'near.hosts')
+    for gid, kind, left in ((near, 'hosted nearby', [local, other]), (local, 'on one device', [other])):
+        q = app_phone(ctx, '?appdelete=' + gid, 'appdelete', ready=False); time.sleep(1.5); after = json.loads(q.ev(DUMP)); did = q.ev('() => window.__did'); og = sent(q, 'ongoing')
+        check(f'?appdelete deletes a game {kind} and tells the list once', len(og) == 1 and og[0][1].get('canDelete') is True and ids(og[0]) == sorted(left) and len(sent(q)) == 1, sent(q))
+        want = dict(before); g = json.loads(want['windvale.games']); g.pop(gid); want['windvale.games'] = json.dumps(g, separators=(',', ':'), ensure_ascii=False)
+        for k in ('near.gids', 'near.hosts'):
+            if k in want: want[k] = json.dumps([x for x in json.loads(want[k]) if x != gid], separators=(',', ':'))
+        check(f'?appdelete ({kind}): only that game goes, everything else stays as it was', after == want, {k: (before.get(k, '')[:200], after.get(k, '')[:200]) for k in set(before) | set(after) if before.get(k) != after.get(k)})
+        check(f'?appdelete ({kind}): writes nothing else, no connection, sound, island, frames or service worker', set(did['set']) <= set(keys) and 'windvale.games' in did['set'] and not any(did[k] for k in ('ws', 'fetch', 'xhr', 'audio', 'gl', 'raf', 'sw', 'osc')), did)
+        check(f'?appdelete ({kind}): the game itself never starts', q.ev('() => typeof window.__WV') == 'undefined' and q.ev('() => document.getElementById("app").innerHTML.trim()') == '')
+        check(f'?appdelete ({kind}): no other errors', not app_errors(q), app_errors(q)[:5]); before = after; q.page.close()
+    q = app_phone(ctx, '?appdelete=zzzzz', 'appdelete', ready=False); time.sleep(1.2); did = q.ev('() => window.__did'); og = sent(q, 'ongoing')
+    check('?appdelete with an unknown code writes nothing and still tells the list once', did['set'] == [] and len(og) == 1 and ids(og[0]) == [other] and json.loads(q.ev(DUMP)) == before, (did, og)); q.page.close(); ctx.close()
+    # The website has no app: ?appdelete does nothing there and the page runs as before
+    ctx = app_ctx(browser, app=False); ph = app_phone(ctx, '', 'web'); ph.click('[data-act=local]'); ph.page.wait_for_function('() => !window.__WV.ui.home'); gid = ph.ev('() => window.__WV.G.gid'); ph.page.close()
+    ph = app_phone(ctx, '?appdelete=' + gid, 'web')
+    check('website: ?appdelete is ignored, the game opens as before', ph.ev(f'() => window.__WV.G && window.__WV.G.gid === "{gid}" && ("{gid}" in window.__WV.games)')); ctx.close()
+def t_app_sound(browser):
+    def start(audio):
+        ctx = app_ctx(browser, audio); ph = app_phone(ctx, '', 'sound'); ph.page.mouse.click(30, 400); time.sleep(0.3); return ctx, ph
+    did = lambda ph: ph.ev('() => window.__did')
+    def tell(ph, audio): ph.ev('() => { window.__appAudio = %s; dispatchEvent(new Event("appaudio")); }' % json.dumps(audio)); time.sleep(0.2)
+    def score(ph): n = did(ph)['osc']; ph.ev('() => window.__WV.SFX.score()'); return did(ph)['osc'] - n
+    ctx, ph = start(None); check('sound, no app settings: effects play', score(ph) == 4 and did(ph)['audio'] == 1, did(ph)); ctx.close()
+    ctx, ph = start({'fx': True, 'music': False}); check('sound, app music off: effects still play (Windvale has no music)', score(ph) == 4, did(ph)); ctx.close()
+    ctx, ph = start({'fx': False, 'music': True}); d = did(ph)
+    check('sound, app effects off: no tone and no audio context, even after a touch', score(ph) == 0 and ph.ev('() => (window.__WV.SFX.pick(), window.__WV.SFX.turn(), window.__did.osc)') == 0 and d['audio'] == 0, did(ph))
+    check('sound: the own switch keeps its saved value', ph.ev('() => window.__WV.prefs.sfx') is True and ph.ev('() => JSON.parse(localStorage.getItem("windvale.prefs")).sfx') is not False)
+    ph.click('[data-act=local]'); ph.page.wait_for_function('() => !window.__WV.ui.home'); dismiss(ph); ph.click('[data-act=menu]'); check('sound: the menu says the app has the effects off', ph.page.locator('#layer').inner_text().count('Off in Pocket Table’s settings') == 1)
+    tell(ph, {'fx': True, 'music': True}); check('sound: app effects on again, effects play', score(ph) == 4, did(ph)); check('sound: and the menu no longer says it is off', 'Pocket Table' not in ph.page.locator('#layer').inner_text())
+    time.sleep(1.2); h = did(ph)['hushed']; ph.ev('() => window.__WV.SFX.win()'); tell(ph, {'fx': False, 'music': True})
+    check('sound: app effects off, the tones sounding stop at once', did(ph)['hushed'] - h == 6, did(ph)); check('sound: and no more start', score(ph) == 0)
+    check('sound: no console errors', not app_errors(ph), app_errors(ph)[:5]); ctx.close()
+
 TESTS = [('onephone', lambda pw, b: t_onephone(b)), ('online', lambda pw, b: t_online(b)), ('resume', lambda pw, b: t_resume(b)),
          ('upgrade', lambda pw, b: t_upgrade(b)), ('alerts', lambda pw, b: t_alerts(b)), ('relay', lambda pw, b: t_relay(b)), ('seat', lambda pw, b: t_seat(b)), ('reopen', lambda pw, b: t_reopen(pw)),
          ('offline', lambda pw, b: t_offline(b)), ('multi', lambda pw, b: t_multi(b)), ('options', lambda pw, b: t_options(b)),
-         ('table', lambda pw, b: t_table(b)), ('seats', lambda pw, b: t_seats(b)), ('calm', lambda pw, b: t_calm(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
+         ('table', lambda pw, b: t_table(b)), ('seats', lambda pw, b: t_seats(b)), ('calm', lambda pw, b: t_calm(b)),
+         ('app_delete', lambda pw, b: t_app_delete(b)), ('app_appdelete', lambda pw, b: t_app_appdelete(b)), ('app_sound', lambda pw, b: t_app_sound(b)), ('sound', lambda pw, b: t_sound(pw) or t_sound(pw, 'GGWAVE_PROTOCOL_AUDIBLE_FAST'))]
 with sync_playwright() as pw:
     browser = pw.webkit.launch(headless=True) if WEBKIT else pw.chromium.launch(channel='chrome', headless=True, args=GPU)
     for name, fn in TESTS:

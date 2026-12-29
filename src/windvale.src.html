@@ -454,7 +454,8 @@ const ONGOING = (() => {
     }).filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 20);
   }
   function tell(gs, near){
-    try { const a = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app; if (a) a.postMessage({op: 'ongoing', list: list(gs, near)}); } catch (_) {}
+    // canDelete: the app may offer Delete for these (window.__deleteSaved and ?appdelete in the UI; LAYOUT.md section 4)
+    try { const a = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app; if (a) a.postMessage({op: 'ongoing', list: list(gs, near), canDelete: true}); } catch (_) {}
   }
   return {list, tell};
 })();
@@ -9049,6 +9050,20 @@ const LS = {get(k, d){ try { const v = localStorage.getItem('windvale.' + k); re
 function tellOngoing(){ for (const g of Object.values(games)) if (g && g.gid && g.names && !('act' in g)) summarize(g); ONGOING.tell(games, NEAR.has); }
 var tellTimer = 0;
 function soonTell(){ clearTimeout(tellTimer); tellTimer = setTimeout(tellOngoing, 250); }
+// The saved games and the open one (read here, before anything else starts, so ?appdelete below can stop the page right after).
+let games = LS.get('games', {}) || {};
+let G = null, S = null, stack = [], applied = 0;
+const isSaved = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(games, id);
+// ?appdelete=<id>, in the app only (games-ios/docs/LAYOUT.md section 4): its hidden view deletes that game as the ✕ in Your games
+// does (forgetGame, below), tells the new list once and stops here, before the prefs are saved, the turn alerts, the sound, the
+// island, the transports and the service worker start. Nothing else is written. (The list straight from ONGOING, as ?applist
+// does: tellOngoing's summing up needs more of the page than has run yet.)
+if (/[?&]appdelete=/.test(location.search) && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app){
+  const id = new URLSearchParams(location.search).get('appdelete');
+  if (isSaved(id)) forgetGame(id, false);
+  clearTimeout(tellTimer); ONGOING.tell(games, NEAR.has);
+  throw new Error('appdelete: the game is deleted and the list told, nothing else runs');
+}
 const prefs = Object.assign({coach:true, gate:true, flip:false, recap:true, flash:true, sfx:true, alerts:false, gfx:'high', seen:{}}, LS.get('prefs', {}));
 const savePrefs = () => LS.set('prefs', prefs);
 savePrefs();
@@ -9057,9 +9072,7 @@ const myAlert = () => prefs.alerts ? alertId() : null;
 if (NEAR.alertsDefault()){ prefs.alerts = true; LS.set('prefs', prefs); }   // in the iPhone app, turn alerts are the phone's own notifications, on unless turned off
 NEAR.alertTopic = () => prefs.alerts ? ALERT.topic(alertId()) : '';
 
-// ---------- state ----------
-let games = LS.get('games', {}) || {};
-let G = null, S = null, stack = [], applied = 0;
+// ---------- state ----------  (games and G are read above)
 let myName = LS.get('name', '');
 const ui = {sheet:null, gate:null, toastQ:[], home:true, joining:null, invite:null, hseat:'A', np:Math.max(2, Math.min(5, LS.get('np', 2) | 0 || 2)), joinBox:false, quietUntil:0, quietCap:0, tbase:null, recap:null,
   pick:null, prefR:0, overSeen:null, lastActor:null, lastFx:null, sg:null, shown:{}, touched:false, worldSig:'', hint:null, baseYaw:0, cardAngle:0, cardR:0, an:null};
@@ -9119,14 +9132,20 @@ function heroTitle(){ if (AR && AR.heroTitle){ try { return `<div class="hero" r
 const confettiCols = () => (AR && AR.confettiColors) || ['#f7c948', '#e0583a', '#3a7fd5', '#8fc062', '#f4a6c0', '#fffaf0', '#b58ce0'];
 
 // ---------- sound effects (WebAudio, only after the player has touched the page) ----------
+// Pocket Table's own Settings (games-ios/docs/LAYOUT.md section 5): window.__appAudio = {fx, music} counts on top of the switch
+// here, and an appaudio event says it changed: the effects stop at once. The websites have none. (Windvale has no music.)
+const appSays = k => (window.__appAudio || {})[k] !== false;
 const SFX = (() => {
   let ac = null;
-  const ok = () => prefs.sfx && ui.touched && !SND.started && !quiet();
+  const live = new Set();                                 // tones still sounding, so they can stop at once
+  const ok = () => prefs.sfx && appSays('fx') && ui.touched && !SND.started && !quiet();
   function ctx(){ if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e){ return null; } } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
   function tone(f, at, dur, type, vol){ const c = ctx(); if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .1, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .1, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05);
+    const v = {o, g}; live.add(v); o.onended = () => live.delete(v); }
   return {
-    unlock(){ if (prefs.sfx && !SND.started) ctx(); },
+    unlock(){ if (prefs.sfx && appSays('fx') && !SND.started) ctx(); },
+    hush(){ for (const v of live){ try { v.g.disconnect(); v.o.stop(); } catch (e){} } live.clear(); },
     place(){ if (!ok()) return; tone(220, 0, .16, 'triangle', .14); tone(110, .01, .25, 'sine', .14); },
     pick(){ if (!ok()) return; tone(660, 0, .08, 'sine', .05); },
     score(){ if (!ok()) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .075, .38, 'triangle', .075)); },
@@ -9678,7 +9697,7 @@ function menuHTML(){
   return `<h2>Menu</h2><h3>This game</h3>${T && !G.hostSeat ? '' : `<p class="sub">${x ? 'Expansions: ' + xNames(x).join(', ') : 'The original game, no expansions'} · ${E.total(x)} tiles. <button class="linkbtn" data-act="rules">Rules</button></p>`}<h3>${T ? 'Devices' : 'Phones'}</h3>${link}
    <h3>${T ? 'This device' : 'Help'}</h3>
    ${T ? '' : sw('coach', 'Coach tips & suggested moves') + sw('recap', 'Between-turn recap', 'What the last move changed') + sw('flash', 'Flash the screen when it’s my turn', 'Two-phone games')
-     + sw('gate', '“Pass the phone” screen', 'One phone') + (many() ? '' : sw('flip', 'Turn the island for each player', 'One phone, sitting across a table'))}${sw('sfx', 'Sound effects')}
+     + sw('gate', '“Pass the phone” screen', 'One phone') + (many() ? '' : sw('flip', 'Turn the island for each player', 'One phone, sitting across a table'))}${sw('sfx', 'Sound effects', appSays('fx') ? '' : 'Off in Pocket Table’s settings')}
    <div class="row"><span>Graphics</span><div class="seg" style="width:170px"><button data-act="gfx" data-q="high" class="${prefs.gfx !== 'low' ? 'on' : ''}">Lush</button><button data-act="gfx" data-q="low" class="${prefs.gfx === 'low' ? 'on' : ''}">Simple</button></div></div>
    ${T ? '' : '<div class="row"><span>Reset one-time rule tips</span><button class="pill ghost" data-act="resettips">Reset</button></div>'}
    ${net ? '' : `<h3>Players</h3>${namesGrid()}<div class="actions"><button class="btn alt" data-act="rename">Save names</button></div>`}
@@ -10095,6 +10114,16 @@ window.__openSaved = id => {
   if (G && !ui.home) goHome();
   openGame(id); return true;
 };
+// A saved game goes from this device: the ✕ in Your games, and Pocket Table's Delete. Open here, it goes home first (which saves).
+// Its nearby marks go at once: SYNC's tick would forget them within a second, but ?appdelete stops before that runs.
+// draw: show the screen again (not for ?appdelete, which draws nothing).
+function forgetGame(gid, draw = true){
+  delete games[gid];
+  if (G && G.gid === gid) goHome(); else { LS.set('games', games); if (draw) render(); }
+  if (NEAR.on) NEAR.keep(x => x !== gid);
+}
+// The app deletes one (its home page has asked, naming it): as the ✕ in Your games does.
+window.__deleteSaved = id => { if (!isSaved(id)) return false; forgetGame(id); return true; };
 // ---------- local moves ----------
 function act(a){
   if (isTable() && !tableMay(a)) return;
@@ -10454,6 +10483,8 @@ function setGfx(q){
   if (ui.home) render(); else renderLayer();
 }
 document.addEventListener('pointerdown', () => { if (!ui.touched){ ui.touched = true; SFX.unlock(); } }, {capture:true, passive:true});
+// Pocket Table's Settings changed (window.__appAudio): effects off stops them at once; the menu says what the app has off.
+addEventListener('appaudio', () => { if (!appSays('fx')) SFX.hush(); if (ui.sheet && ui.sheet.k === 'menu') renderLayer(); });
 document.addEventListener('click', ev => {
   const t = ev.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act, d = t.dataset;
@@ -10541,7 +10572,7 @@ document.addEventListener('click', ev => {
       if (np > 2) openSheet({k:'names'});
       else if (prefs.coach && !prefs.seen.primer){ prefs.seen.primer = 1; savePrefs(); openSheet({k:'primer', n:0}); } break; }
     case 'gopen': openGame(d.g); break;
-    case 'gdel': ui.pending = () => { delete games[d.g]; if (G && G.gid === d.g) goHome(); else { LS.set('games', games); render(); } };
+    case 'gdel': ui.pending = () => forgetGame(d.g);
       openSheet({k:'confirm', title:'Delete this game?', text:`${vsNames(games[d.g])} (code ${d.g}) will be removed from this phone.`, ok:'Delete'}); break;
     // ----- linking
     case 'tnet': if (!isNet() || NEAR.has(G.gid)) break; G.net.internet = !G.net.internet;
@@ -10664,7 +10695,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !/^(lo
 NET.me = () => (G && G.gid === NET.gid && G.net && G.net.internet && !G.oneSeat && G.mySeat) || '';
 window.SYNC = SYNC;
 window.__WV = {get G(){ return G; }, get S(){ return S; }, get games(){ return games; }, get stack(){ return stack; }, onText, NET, NEAR, SND, P, E, W, GEO, act, canAct, canUndo, prefs, ui, render,
-  suggestions, pickCell, startWanderer, commit, placementsNow, openGame, goHome, demoState, get ART(){ return AR; }};
+  suggestions, pickCell, startWanderer, commit, placementsNow, openGame, goHome, demoState, SFX, get ART(){ return AR; }};
 window.NET = NET; window.NEAR = NEAR;   // the desktop Nearby tests (games-ios) read these by name; they live in this module
 
 // ---------- start ----------
