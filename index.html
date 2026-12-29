@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Windvale">
-<meta name="build" content="20261221-1932-7611d917">
+<meta name="build" content="20261228-2336-8903458d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -356,6 +356,72 @@ body.table .dock>*{max-width:760px}
  body.table .chips2.tn2 .pn .wn,body.table .chips2.tn3 .pn .wn{font-size:25px}body.table .chips2.tn2 .wn .ic,body.table .chips2.tn3 .wn .ic{width:27px;height:27px}
 }
 @media (max-height:640px){.tilecard{width:74px}.tilecard .tc{width:70px;height:70px}.coach .owl{display:none}}
+/* ---- Pocket Table on an iPhone Duo: the clock and wifi keep a corner of the screen, top right (games-ios/docs/LAYOUT.md).
+   --sbox-r/-h are set by the app, and are 0 everywhere else: nothing to tap or read sits in that corner.
+   --clk: how far down the corner reaches (0 when there is none). ---- */
+:root{--clk:min(var(--sbox-h,0px),calc(var(--sbox-r,0px) * 999))}
+.top{padding-right:max(10px,var(--sbox-r,0px))}
+.viewbtns{top:max(calc(env(safe-area-inset-top) + 132px),calc(var(--clk) + 8px))}
+body.table .viewbtns{top:max(calc(var(--chb,120px) + 18px),calc(var(--clk) + 8px))}
+.toast{left:calc(50% - var(--sbox-r,0px) / 2);width:min(560px,calc(100% - 24px - var(--sbox-r,0px)))}
+.recap:not(.ingate){top:max(calc(env(safe-area-inset-top) + 122px),calc(var(--clk) + 6px))}
+.gate{padding-top:max(20px,calc(var(--clk) + 8px))}
+/* a sheet keeps below the corner only when it is wide enough to reach it (--shw: the sheet's widest) */
+.scrim{--shw:620px;--sclk:min(var(--sbox-h,0px),calc(max(0px,var(--sbox-r,0px) - max(0px,(100vw - var(--shw)) / 2)) * 999));padding-top:var(--sclk)}
+.scrim .sheet{max-height:min(88vh,calc(100vh - var(--sclk) - 8px));max-height:min(88dvh,calc(100dvh - var(--sclk) - 8px))}
+.scrim.center{--shw:480px;padding-top:max(12px,calc(var(--sclk) + 8px))}
+.scrim.center .sheet{max-height:min(88vh,calc(100vh - var(--sclk) - 20px));max-height:min(88dvh,calc(100dvh - var(--sclk) - 20px))}
+@media (min-width:700px) and (min-height:600px){body.table .scrim.center{--shw:720px}body.table .viewbtns .iconbtn{width:calc(54px - min(6px,var(--clk) * 999));height:calc(54px - min(6px,var(--clk) * 999))}}
+/* the home page: --hcr, how far its column would reach into the corner; the title gives that up (narrower, to the left) */
+.home{--hw:520px;--hcr:max(0px,calc(var(--sbox-r,0px) + 4px + min(var(--hw),100vw - 28px) / 2 - 50vw))}
+.hero{width:min(440px,94%,calc(100% - var(--hcr)));position:relative;left:calc(var(--hcr) / -2)}
+@media (max-width:899px){
+ .chips2,body.table .chips2{right:var(--sbox-r,0px)}
+ .banners{padding-right:max(62px,var(--sbox-r,0px))}
+ html.clk .viewbtns{display:grid;grid-template-columns:repeat(2,auto);gap:8px}   /* pushed below the corner: a square, so they end before the panel starts */
+}
+@media (min-width:900px){
+ .viewbtns{top:max(calc(env(safe-area-inset-top) + 70px),calc(var(--clk) + 8px));gap:calc(8px - min(2px,var(--clk) * 999))}
+ .viewbtns .iconbtn{width:calc(42px - min(4px,var(--clk) * 999));height:calc(42px - min(4px,var(--clk) * 999))}   /* pushed down by the corner: a little smaller */
+ .recap:not(.ingate){top:max(calc(env(safe-area-inset-top) + 70px),calc(var(--clk) + 6px))}
+ .banners{right:max(70px,calc(var(--sbox-r,0px) + 8px))}
+}
+@media (min-width:900px) and (min-height:600px) and (orientation:landscape){
+ body.table .viewbtns{top:max(calc(env(safe-area-inset-top) + 74px),calc(var(--clk) + 8px))}
+ body.table .banners{right:max(66px,calc(var(--sbox-r,0px) + 8px))}
+}
+/* ---- wide screens use the width ---- */
+/* the turn panel beside the coach and the last move, so the dock is half as tall and the island has the room */
+/* (the panel on the right: it is the tall one, and on a wide screen the player cards stand down the left) */
+@media (min-width:760px){
+ body:not(.table) .dock.two{display:grid;grid-template-columns:minmax(0,440px) minmax(0,560px);grid-template-rows:1fr auto auto;justify-content:center;align-items:end;gap:6px 8px}
+ body:not(.table) .dock.two>*{max-width:none}
+ body:not(.table) .dock.two>#panel{grid-column:2;grid-row:1 / span 3;align-self:end}
+ body:not(.table) .dock.two>.tickrow{grid-column:1;grid-row:2}
+ body:not(.table) .dock.two>.coach{grid-column:1;grid-row:3}   /* (the left column kept at the bottom, under the player cards) */
+}
+/* the home page in two columns: the title (and the island under it) with your games on the left, the new game on the right */
+@media (min-width:900px){
+ .home{--hw:1100px}
+ .home .hwrap{max-width:1100px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:auto 1fr;column-gap:28px;align-items:start;padding-right:var(--hcr)}
+ .home .hl{grid-column:1;grid-row:1}
+ .home .hr{grid-column:2;grid-row:1 / span 2}
+ .home .hg{grid-column:1;grid-row:2}
+ .home .hr>.hpanel{margin-top:0}
+ .home .hg>.hpanel:first-child{margin-top:min(30vh,260px)!important}
+ .hero{width:min(440px,94%);left:0}
+}
+/* wide but short (the open Duo): the new-game form a little tighter, so it fits without scrolling */
+@media (min-width:900px) and (max-height:760px){
+ .home .hr .hpanel{padding:12px 14px}
+ .home .hr .hpanel label{margin:5px 0 3px}
+ .home .hr input[type=text]{min-height:42px;padding:6px 12px}
+ .home .hr .seg button{min-height:40px}
+ .home .hr .xp{min-height:44px;padding:4px 8px}
+ .home .hr .grid2{margin:8px 0 4px;gap:6px}
+ .home .hr .grid2 .btn,.home .hr .actions .btn{min-height:44px;padding:6px 12px}
+ .home .hr .actions{margin-top:8px;gap:6px}
+}
 </style>
 </head>
 <body>
@@ -367,6 +433,37 @@ body.table .dock>*{max-width:760px}
 <script src="https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js" integrity="sha384-Z08g0if/ofBBnqD1tu9zVGV6b7eQlOKZ8isQ5WYoAFKD7hfw94w6HUbaXk8lgioE" crossorigin="anonymous"></script>
 <script type="module">
 import * as THREE from './three.module.min.js';
+// ===== GAMES IN PROGRESS, for the Pocket Table app's home page (games-ios/docs/LAYOUT.md) =====
+// ONGOING builds the list from the saved games as they are stored, and needs nothing else on the page: so with ?applist=1
+// the app's hidden view gets the list here and the page stops at once (no connection, sound, writes, WebGL or animation;
+// the import above only defines three.js). On the website there is no app to tell, and none of this does anything.
+const ONGOING = (() => {
+  const SEATS = ['A', 'B', 'C', 'D', 'E'];
+  // gs: the saved games; near(gid): is that game played nearby
+  function list(gs, near){
+    return Object.values(gs || {}).filter(g => g && g.gid && g.names).map(g => {
+      const sum = String(g.sum || ''), L = SEATS.slice(0, Math.max(2, Math.min(5, g.n | 0 || 2))), nm = s => String(g.names[s] || '');
+      if (/^Finished/.test(sum)) return null;                                   // a finished game is not in progress
+      const title = L.length === 2 ? `${nm('A')} vs ${nm('B')}` : L.length < 5 ? L.slice(0, -1).map(nm).join(', ') + ' and ' + nm(L[L.length - 1]) : `${nm('A')}, ${nm('B')}, ${nm('C')} and 2 more`;
+      const mode = g.role === 'local' ? 'One device' : g.table ? 'Table' : near(g.gid) ? 'Nearby' : 'Online';
+      const e = {id: g.gid, title, detail: sum.replace(/^.*? to play · /, '') || 'Just started', mode, at: g.updated || g.created || 0};
+      let act = g.act;                                    // whose turn: saved since this list came; before, only the summary's name says it
+      if (act === undefined){ const m = /^(.*?) to play · /.exec(sum), w = m ? L.filter(s => nm(s) === m[1]) : []; if (w.length === 1) act = w[0]; }
+      if ((mode === 'Online' || mode === 'Nearby') && g.mySeat && act) e.turn = g.oneSeat ? g.oneSeat === g.mySeat : act === g.mySeat;
+      return e;
+    }).filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 20);
+  }
+  function tell(gs, near){
+    try { const a = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app; if (a) a.postMessage({op: 'ongoing', list: list(gs, near)}); } catch (_) {}
+  }
+  return {list, tell};
+})();
+if (/[?&]applist=1/.test(location.search)) {
+  let gs = {}, nb = [];
+  try { gs = JSON.parse(localStorage.getItem('windvale.games') || '{}') || {}; nb = JSON.parse(localStorage.getItem('near.gids') || '[]') || []; } catch (_) {}
+  ONGOING.tell(gs, gid => nb.includes(gid));          // near.gids: the NEAR block's own list of the games played nearby
+  throw new Error('applist: the list is told, nothing else runs');
+}
 /*@@ENGINE-BEGIN@@*/
 // ===== RULES ENGINE: pure and deterministic. newGame({gid}) and apply(state, move) -> new state =====
 const E = (() => {
@@ -4473,10 +4570,19 @@ function resize(){
   if (!renderer) return;
   const pr = Math.min(devicePixelRatio || 1, quality === 'low' ? 1.25 : 2);
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / Math.max(1, innerHeight); camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / Math.max(1, innerHeight); setShift(shiftX);
   if (motes) motes.material.uniforms.uPx.value = innerHeight * pr / (2 * Math.tan(camera.fov * Math.PI / 360));
   poke();
 }
+// The picture slid sideways by px (screen pixels, + = to the right), keeping the camera where it is: a wide home screen
+// puts the island under its title, beside the forms. Taps and screenOf follow, as both go through the camera.
+let shiftX = 0;
+function setShift(px){
+  shiftX = Math.round(px) || 0;
+  if (shiftX) camera.setViewOffset(innerWidth, innerHeight, -shiftX, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); poke();
+}
+function shift(px){ if (camera && (Math.round(px) || 0) !== shiftX) setShift(px); }
 // ---------- camera: target on the ground, distance, yaw (0 = looking north), pitch
 const cam = {tx:0, tz:0, dist:6, yaw:0, pitch:.95, g:{tx:0, tz:0, dist:6, yaw:0, pitch:.95}, auto:0, bounds:{x0:-1, x1:1, z0:-1, z1:1}};
 let lastPoke = 0;
@@ -8100,7 +8206,7 @@ LIFE.debug.roads = () => {
     props:RD.props.length, wheels:RD.fw.length, perf:{avgMs:+(P.avg || 0).toFixed(3), peakMs:+(P.peak || 0).toFixed(3)}};
 };
 // getters stay live (defineProperties keeps them as getters; Object.assign would copy their first values)
-return Object.defineProperties(api, Object.getOwnPropertyDescriptors({init, setBoard, setGhosts, setPreview, setMarkers, fit, focus, scoreFx, dust, floatText, view, setYaw, rebuildAll, setQuality, screenOf, resize, poke,
+return Object.defineProperties(api, Object.getOwnPropertyDescriptors({init, shift, setBoard, setGhosts, setPreview, setMarkers, fit, focus, scoreFx, dust, floatText, view, setYaw, rebuildAll, setQuality, screenOf, resize, poke,
   get ready(){ return ready; }, get cam(){ return cam; }, get quality(){ return quality; }, get renderer(){ return renderer; }, get scene(){ return scene; }, get camera(){ return camera; },
   info(){ return renderer ? renderer.info : null; }, life:lifeInfo, lifeDo, showWanderer, wanderers(seat){ return wanderersOf(seat).map(({i, x, z}) => ({i, x, z})); },
   eggs(){ const out = []; for (const o of tiles){ if (!o) continue; for (const m of o.moving) if (m.type === 'heart' || m.type === 'dog' || m.type === 'kite' || m.type === 'bob'){ const v = new THREE.Vector3(m.u, 0, m.v); o.group.localToWorld(v); out.push({type:m.type, x:+v.x.toFixed(3), z:+v.z.toFixed(3)}); } } return out; },
@@ -8937,7 +9043,12 @@ const goodsList = gd => E.GOODS.filter(q => gd[q]).map(q => `${gd[q]} ${E.GOODN[
 
 // ---------- prefs (this device only) ----------
 const LS = {get(k, d){ try { const v = localStorage.getItem('windvale.' + k); return v == null ? d : JSON.parse(v); } catch (e){ return d; } },
-            set(k, v){ try { localStorage.setItem('windvale.' + k, JSON.stringify(v)); } catch (e){} }};
+            set(k, v){ try { localStorage.setItem('windvale.' + k, JSON.stringify(v)); } catch (e){} if (k === 'games') soonTell(); }};
+// Pocket Table's list of games in progress (ONGOING, at the top): told at start and a moment after the saved games change.
+// A game saved before it knew whose turn it is (no act) is summed up again first.
+function tellOngoing(){ for (const g of Object.values(games)) if (g && g.gid && g.names && !('act' in g)) summarize(g); ONGOING.tell(games, NEAR.has); }
+var tellTimer = 0;
+function soonTell(){ clearTimeout(tellTimer); tellTimer = setTimeout(tellOngoing, 250); }
 const prefs = Object.assign({coach:true, gate:true, flip:false, recap:true, flash:true, sfx:true, alerts:false, gfx:'high', seen:{}}, LS.get('prefs', {}));
 const savePrefs = () => LS.set('prefs', prefs);
 savePrefs();
@@ -9230,7 +9341,8 @@ function swapHTML(el, h){
 function render(){
   const app = $('#app'), T = isTable() && !!S && !ui.home;
   document.body.classList.toggle('table', T); W.big = T;
-  if (!S || ui.home){ if (app.querySelector('.home')) swapHTML(app, homeHTML()); else app.innerHTML = homeHTML(); renderLayer(); return; }
+  if (!S || ui.home){ if (app.querySelector('.home')) swapHTML(app, homeHTML()); else app.innerHTML = homeHTML(); renderLayer(); homeShift(); return; }
+  if (W.ready) W.shift(0);
   if (T && !G.hostSeat){ app.innerHTML = topHTML() + `<div class="banners">${SYNC.banner(syncBar)}</div>` + findingHTML(); renderLayer(); return; }
   app.innerHTML = topHTML() + chipsHTML() + bannersHTML() + viewHTML() + dockHTML();
   if (T){ const c = $('.chips2'); document.body.style.setProperty('--chb', Math.round(c.getBoundingClientRect().bottom) + 'px'); }   // what sits under the player cards starts there
@@ -9312,7 +9424,8 @@ function tickerHTML(){
   return `<div class="tickrow"><button class="ticker glass" data-act="log"><span class="tk">LAST</span><span>${l.w ? '<b>' + nm(l.w) + '</b> ' : ''}${esc(l.t)}</span></button>${undo}</div>`;
 }
 function dockHTML(){
-  return `<div class="dock">${tickerHTML()}${coachHTML()}<section class="panel2 glass" id="panel">${tileCardHTML()}<div class="dockmain" aria-live="polite">${dockMainHTML()}</div></section></div>`;
+  const side = tickerHTML() + coachHTML();               // a wide screen puts these beside the turn panel
+  return `<div class="dock${side ? ' two' : ''}">${side}<section class="panel2 glass" id="panel">${tileCardHTML()}<div class="dockmain" aria-live="polite">${dockMainHTML()}</div></section></div>`;
 }
 function tileCardHTML(){
   const t = S.tile;
@@ -9385,8 +9498,8 @@ function homeHTML(){
   const snd = SND.available();
   const via = g => g.role === 'local' ? 'One phone' : g.table ? 'Table · ' + NEAR.word(g.gid) : (g.net.internet ? NEAR.word(g.gid) : '') + (g.net.internet && g.net.sound ? ' + ' : '') + (g.net.sound ? 'Sound' : '') + (!g.net.internet && !g.net.sound ? 'Not linked' : '');
   const np = ui.np;
-  return `<div class="home"><div class="hwrap">${NEAR.on ? '<div class="approw"><button class="apphome" data-act="apphome">‹ All games</button></div>' : ''}${heroTitle()}<p class="tag2">A tile-laying game for two to five on a floating island. Grow villages, paths and shrines, and send your wanderers to claim them.</p>
-   <div class="hpanel glass"><label for="myname" style="margin-top:0">Your name</label><input type="text" id="myname" maxlength="8" value="${esc(myName)}" placeholder="Up to 8 letters" autocomplete="off">
+  return `<div class="home"><div class="hwrap"><div class="hl">${NEAR.on ? '<div class="approw"><button class="apphome" data-act="apphome">‹ All games</button></div>' : ''}${heroTitle()}<p class="tag2">A tile-laying game for two to five on a floating island. Grow villages, paths and shrines, and send your wanderers to claim them.</p></div>
+   <div class="hr"><div class="hpanel glass"><label for="myname" style="margin-top:0">Your name</label><input type="text" id="myname" maxlength="8" value="${esc(myName)}" placeholder="Up to 8 letters" autocomplete="off">
     <label>Players</label><div class="seg" style="grid-template-columns:repeat(4,1fr)">${[2, 3, 4, 5].map(n => `<button data-act="nplay" data-n="${n}" class="${np === n ? 'on' : ''}" aria-label="${n} players">${n}</button>`).join('')}</div>
     <label>Expansions <small class="sub" style="font-weight:700">· ${E.total(ui.xp)} tiles</small></label><div class="xps">${XP.map(([b, n, sub, icn]) => `<button class="xp ${ui.xp & b ? 'on' : ''}" data-act="xtog" data-b="${b}" aria-pressed="${!!(ui.xp & b)}"><span class="xi">${ic(icn)}</span><span class="xt"><b>${n}</b><small>${sub}</small></span></button>`).join('')}</div>
     <label>Who places the first tile?</label><div class="seg"><button data-act="hseat" data-s="A" class="${ui.hseat === 'A' ? 'on' : ''}">Me</button><button data-act="hseat" data-s="B" class="${ui.hseat === 'B' ? 'on' : ''}">${np > 2 ? 'Someone else' : 'The other player'}</button></div>
@@ -9403,9 +9516,9 @@ function homeHTML(){
      ${alertsHTML(true)}
      <div class="row"><span><b>Graphics</b><br><small class="sub">Simpler is lighter on older phones</small></span><div class="seg" style="width:170px"><button data-act="gfx" data-q="high" class="${prefs.gfx !== 'low' ? 'on' : ''}">Lush</button><button data-act="gfx" data-q="low" class="${prefs.gfx === 'low' ? 'on' : ''}">Simple</button></div></div>
     </details>
-    <div class="homeinfo"><button data-act="primer">How to play</button><button data-act="rules">Rules</button></div></div>
-   ${list.length ? `<div class="hpanel glass" style="margin-top:14px"><h3 class="ff" style="margin:0 0 4px;color:var(--leaf2)">Your games</h3>${list.map(g => `<div class="grow"><div class="gi2"><b>${vsNames(g)}</b><span>${esc(g.sum || '')}</span><span class="sub">${via(g)} · code <span class="code">${g.gid}</span></span></div><button class="pill" data-act="gopen" data-g="${g.gid}">Open</button><button class="pill ghost" data-act="gdel" data-g="${g.gid}" aria-label="Delete game">✕</button></div>`).join('')}</div>` : ''}
-   <p class="sub" style="color:#fff;text-shadow:0 1px 6px rgba(20,50,80,.6);margin-top:16px">Original game · plays offline once loaded</p>
+    <div class="homeinfo"><button data-act="primer">How to play</button><button data-act="rules">Rules</button></div></div></div>
+   <div class="hg">${list.length ? `<div class="hpanel glass" style="margin-top:14px"><h3 class="ff" style="margin:0 0 4px;color:var(--leaf2)">Your games</h3>${list.map(g => `<div class="grow"><div class="gi2"><b>${vsNames(g)}</b><span>${esc(g.sum || '')}</span><span class="sub">${via(g)} · code <span class="code">${g.gid}</span></span></div><button class="pill" data-act="gopen" data-g="${g.gid}">Open</button><button class="pill ghost" data-act="gdel" data-g="${g.gid}" aria-label="Delete game">✕</button></div>`).join('')}</div>` : ''}
+   <p class="sub" style="color:#fff;text-shadow:0 1px 6px rgba(20,50,80,.6);margin-top:16px">Original game · plays offline once loaded</p></div>
   </div></div>`;
 }
 
@@ -9779,6 +9892,13 @@ function showHomeWorld(){
   if (!homeS) homeS = demoState(coarseLow() ? 18 : 26, 'vale1', ui.xp);
   W.setGhosts(null); W.setPreview(null); W.setMarkers(null);
   W.setBoard(homeS, {}); W.setYaw(.6, true); W.fit(true); W.cam.g.dist *= .9; W.cam.g.tz += 1.2; W.cam.dist = W.cam.g.dist; W.cam.tz = W.cam.g.tz; W.cam.auto = RM ? 0 : .045; ui.worldSig = '';
+  homeShift();
+}
+// A wide home screen has the title on the left and the forms on the right: the island floats under the title.
+function homeShift(){
+  if (!W.ready) return;
+  const hl = ui.home && document.querySelector('.home .hl'), r = hl && hl.getBoundingClientRect(), two = !!r && r.width > 0 && r.right < innerWidth * .7;
+  W.shift(two ? r.left + r.width / 2 - innerWidth / 2 : 0);
 }
 const coarseLow = () => prefs.gfx === 'low';
 // the part of the screen not covered by panels: frame the island there
@@ -9788,8 +9908,27 @@ function visibleBand(){
   const top = topEl ? topEl.getBoundingClientRect().bottom + 6 : 0;
   let bot = H; if (dockEl){ const r = dockEl.getBoundingClientRect(); if (r.height) bot = r.top - 6; }
   const cards = isTable() ? document.querySelector('.chips2') : null, cr = cards && cards.getBoundingClientRect(), side = !!cr && cr.width < innerWidth / 2;   // a table lying wide: the cards stand on the left
-  if (cr && !side) return {top:cr.bottom + 14, bot:Math.max(bot, H * .5), H, left:0, right:innerWidth};
-  return {top:Math.min(top, H * .45), bot:Math.max(bot, H * .5), H, left:side ? cr.right : 0, right:side ? innerWidth - 60 : innerWidth};
+  if (cr && !side) return clockFree({top:cr.bottom + 14, bot:Math.max(bot, H * .5), H, left:0, right:innerWidth});
+  const b = {top:Math.min(top, H * .45), bot:Math.max(bot, H * .5), H, left:side ? cr.right : 0, right:side ? innerWidth - 60 : innerWidth};
+  if (wide && !cards){                                    // a wide screen: the island beside the player cards and the view buttons, not under them
+    const c = document.querySelector('.chips2'), v = document.querySelector('.viewbtns'), q = c && c.getBoundingClientRect(), w = v && v.getBoundingClientRect();
+    if (q && q.width && q.right < innerWidth / 2) b.left = Math.max(b.left, q.right + 8);
+    if (w && w.width) b.right = Math.min(b.right, w.left - 8);
+  }
+  return clockFree(b);
+}
+// Pocket Table on an iPhone Duo: the clock and wifi sit in a top corner (window.__sbox, games-ios/docs/LAYOUT.md). The island,
+// with the squares to tap on it, stays out of it: the band gives up its top or its side there, whichever costs it less. Only
+// its side when lowering it would leave it shorter than fitView's .4 of the screen: the island may then reach past its top.
+function clockFree(b){
+  const s = window.__sbox, W0 = innerWidth;
+  if (!s || !(s.h > 0)) return b;
+  const tall = b.bot - s.h - 4 >= b.H * .4;
+  if (s.r > 0 && b.top < s.h && b.right > W0 - s.r){ const lower = (b.right - b.left) * (b.bot - s.h - 4), narrower = (W0 - s.r - 4 - b.left) * (b.bot - b.top);
+    if (tall && lower >= narrower) b.top = s.h + 4; else b.right = W0 - s.r - 4; }
+  if (s.l > 0 && b.top < s.h && b.left < s.l){ const lower = (b.right - b.left) * (b.bot - s.h - 4), narrower = (b.right - s.l - 4) * (b.bot - b.top);
+    if (tall && lower >= narrower) b.top = s.h + 4; else b.left = s.l + 4; }
+  return b;
 }
 function shiftFor(dist){   // how far to move the target toward the camera so the island sits in the visible band
   const b = visibleBand(), c = W.cam, px = b.H / 2 - (b.top + b.bot) / 2;
@@ -9843,6 +9982,7 @@ function syncWorld(o){
 }
 function pickWorld(){
   if (!W.ready || ui.home || !S) return;
+  W.shift(0);                                             // the home screen's sideways island is not the game's
   const p = ui.pick, my = myTurnPick() && !ui.gate && !isProbe(G);
   const cells = my && (!p || p.stage === 'tile') ? [...placementsNow().cells.values()].map(c => ({x:c.x, y:c.y})) : [];
   const sig = JSON.stringify([S.id, S.v, my, cells.length, p && [p.x, p.y, p.ra, p.stage, p.f, p.k]]);
@@ -9906,9 +10046,10 @@ function setState(N, local){
 }
 // ---------- store ----------
 function summarize(g, s){
-  if (isProbe(g) || (g.table && !g.hostSeat)){ g.sum = 'Looking for the game'; return; }
+  if (isProbe(g) || (g.table && !g.hostSeat)){ g.sum = 'Looking for the game'; g.act = ''; return; }
   try { if (!s){ const st = P.replay(g); s = st[st.length - 1]; } } catch (e){ return; }
   const n = g.names, a = E.actor(s), L = E.seatsOf(s), top = Math.max(...L.map(x => s.score[x]));
+  g.act = s.phase === 'over' ? '' : a || '';          // whose turn it is, for the app's list of games in progress
   g.sum = s.phase === 'over' ? (s.winner.draw ? `Finished: a tie at ${top}` : L.length === 2 ? `Finished: ${n[s.winner.who]} won ${s.score[s.winner.who]}–${s.score[opp(s.winner.who)]}` : `Finished: ${n[s.winner.who]} won with ${top}`)
     : `${n[a]} to play · ${L.map(x => s.score[x]).join('–')} · ${s.deck.length + (s.tile != null ? 1 : 0)} tiles left`;
 }
@@ -9946,6 +10087,14 @@ function goHome(){
   if (!ui.joining){ NET.disconnect(); if (SND.started) SND.stop(); }
   G = null; S = null; stack = []; saveStore(); render(); showHomeWorld();
 }
+// The app opens one of the games in progress: as its Open button in Your games does, from whatever is showing.
+window.__openSaved = id => {
+  if (!games[id]) return false;
+  ui.sheet = null; ui.pending = null;
+  if (G && G.gid === id && !ui.home){ render(); pickWorld(); return true; }
+  if (G && !ui.home) goHome();
+  openGame(id); return true;
+};
 // ---------- local moves ----------
 function act(a){
   if (isTable() && !tableMay(a)) return;
@@ -10467,8 +10616,14 @@ document.addEventListener('keydown', ev => {
 });
 // block double-tap zoom but keep pinch zoom
 let lastTouch = 0; document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 320 && !e.target.closest('input,select,textarea')) e.preventDefault(); lastTouch = now; }, {passive:false});
-addEventListener('resize', () => { if (W.ready) W.resize();
-  if (isTable() && S && !ui.home){ const whole = W.ready && ui.fitted === camSig(); render(); if (whole) fitView(); } });         // the table's cards move to another side
+// A new size, or a new clock corner (Pocket Table on an iPhone Duo opened or shut: `sbox`, which may first come with zeros):
+// a view that showed the whole island shows it again in the space the panels leave now. The table's cards move to another side.
+function clockClass(){ const s = window.__sbox; document.documentElement.classList.toggle('clk', !!(s && s.h > 0 && (s.r > 0 || s.l > 0))); }
+clockClass();
+function relayout(){ clockClass(); if (W.ready) W.resize();
+  if (S && !ui.home){ const whole = W.ready && ui.fitted === camSig(); if (isTable()) render(); if (whole) fitView(); }
+  else if (ui.home) homeShift(); }
+addEventListener('resize', relayout); addEventListener('sbox', relayout);
 addEventListener('orientationchange', () => setTimeout(() => { if (S && !ui.home) fitView(); }, 400));
 
 // ---------- taps on the island ----------
@@ -10546,6 +10701,7 @@ if (!okGL) $('#fx').insertAdjacentHTML('beforeend', '<div class="nogl"><div clas
     LS.set('games', games); openGame(g);
   } else { const o = q.get('open'); const cur = (o && games[o]) ? o : LS.get('cur', null); if (cur && games[cur]) openGame(cur); else { render(); showHomeWorld(); } }
 }
+tellOngoing();
 }
 /*@@UI-END@@*/
 </script>
