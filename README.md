@@ -72,4 +72,4 @@ sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 buil
 files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
 simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
 
-Build: 20261229-1103-0a8c1895
+Build: 20261229-2206-c72b01a9
