@@ -1155,10 +1155,10 @@ def t_report(browser):
     from_menu(); check('report: the menu closes, the sheet opens', sheet().count() == 1 and not J('() => window.__WV.ui.sheet'))
     ph.page.keyboard.press('Escape'); check('report: Escape closes it', sheet().count() == 0)
     # the seat and alert secrets of the game's record never go (it keeps them itself)
-    J("() => { const G = window.__WV.G; G.alertIds = {A: 'aaaa1111', B: 'bbbb2222'}; G.nonce = 'n0n'; G.roster = {A: {nonce: 'r0s'}}; }")
+    J("() => { const G = window.__WV.G; G.alertIds = {A: 'aaaa1111', B: 'bbbb2222'}; G.nonce = 'n0n'; G.roster = {A: {nonce: 'r0s'}}; G.sentA = 'mine3333'; }")
     from_menu(); send('A move went wrong'); ok = got(2); r = RELAY.reports[1] if ok else {}
     g = (r.get('state') or {}).get('game') or {}; dump = json.dumps(r.get('state'))
-    check('report: no seat or alert secrets in the state, at any depth', ok and all(k not in dump for k in ('alertIds', 'nonce', 'aaaa1111', 'n0n', 'r0s')) and 'roster' in g, dump[:300])
+    check('report: no seat or alert secrets in the state, at any depth', ok and all(k not in dump for k in ('alertIds', 'nonce', 'aaaa1111', 'n0n', 'r0s', 'mine3333')) and 'roster' in g, dump[:300])
     check('report: and the game keeps its own', J("() => { const G = window.__WV.G; return [G.alertIds.A, G.nonce, G.roster.A.nonce]; }") == ['aaaa1111', 'n0n', 'r0s'])
     check('report: from a game, its record goes with it', ok and g.get('gid') == J('() => window.__WV.G.gid') and len(g.get('moves', [])) == ph.moves() == 1 and (r.get('state') or {}).get('home') is False and g.get('names'), (g.get('gid'), len(g.get('moves', []))))
     ph.page.wait_for_function('() => !document.querySelector("#report-sheet")', timeout=4000)
