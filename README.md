@@ -69,7 +69,7 @@ phone that still has the game should open it (it re-posts the snapshot) or tap *
 Everything lives in one file, `src/windvale.src.html`, split into marked sections
 (`/*@@ENGINE-BEGIN@@*/` ... `/*@@UI-END@@*/`): ENGINE (rules), GEO (tile geometry), PROTO (messages), NET (relay and
 sound), WORLD (three.js island), ART (painted 2D pictures) and UI. `python3 build.py` (needs Pillow) writes the site
-files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc) and `tests/e2e.py` (Playwright,
-simulated phones). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
+files next to it. Tests: `python3 tests/run_engine.py` (rules engine, macOS jsc), `tests/e2e.py` (Playwright,
+simulated phones) and `tests/rest.py` (the picture slows down and rests when nobody plays, and wakes again). three.js r170 is vendored as `three.module.min.js` (MIT, see THREE-LICENSE.txt).
 
-Build: 20261230-0203-9bf7af5a
+Build: 20270101-2252-df09bda0
