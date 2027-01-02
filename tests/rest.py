@@ -47,9 +47,10 @@ class Dev:
         a = self.ev('[__p, __r, performance.now()]'); self.g.wait_for_timeout(ms); z = self.ev('[__p, __r, performance.now()]'); s = (z[2] - a[2]) / 1000
         return round((z[0] - a[0]) / s, 1), round((z[1] - a[1]) / s, 1)
     def full(self, ms=600):
-        """Is (nearly) every picture of this while at full speed? Also how many there were."""
-        a = self.ev('[__p, __full]'); self.g.wait_for_timeout(ms); z = self.ev('[__p, __full]'); return z[0] - a[0] > 3 and z[1] - a[1] >= .85 * (z[0] - a[0]), z[0] - a[0], z[1] - a[1]
-    def asleep(self): self.ev('__age(65000)'); self.g.wait_for_timeout(300); return self.rate(800)
+        """From rest: is (nearly) every picture of this while, counted from the first one, at full speed? Also how many there were.
+        By the pictures' own times: on a busy Mac the wait itself can last longer than the 0.7 seconds at full speed."""
+        self.g.wait_for_timeout(ms + 100); L = self.ev('__rec'); L = [x[1] for x in L if x[0] - L[0][0] < ms][1:]; return len(L) > 3 and sum(L) >= .85 * len(L), len(L), sum(L)
+    def asleep(self): self.ev('__age(65000)'); self.g.wait_for_timeout(300); r = self.rate(800); self.ev('() => { __rec.length = 0; }'); return r
     def wakes(self, what, do):
         z = self.asleep(); do(); r = self.rate(1000); ok(f'{self.name}: {what} wakes it', z == (0, 0) and r[0] > 8, (z, r))
     def smooth(self, what, do, secs=2.5, least=3, then=True, more='', after=850, pauses=0):
